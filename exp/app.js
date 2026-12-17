@@ -1,11 +1,12 @@
+import { crew, leads, rift, riftLimit, evolution, evolves, goal, multipliers, perkText, prize, prototype, salvageRate, } from './expedition.js';
 import { builds, tiers } from '../builds.js';
 import { scene, backdrop } from './art.js';
 import { cue, note, sound } from './audio.js';
 import { load, decode, key } from './storage.js';
 import { Pilot } from './pilot.js';
 import { facilities, gear, slots, pilots, rigs, routes, rooms, gifts, limits, story, notes, powerNames, presets, presetHelp, } from './content.js';
-import { fresh, build, collect, canBuild, value, refine, passive, chart, title, options, embark, visit, land, extract, trade, maxHull, take, equip, unlocked, perks, } from './world.js';
-import { header, nav, station, drydock, galaxy, stock, manifest, btn, row, rows, fitting, cost, pad, esc, } from './ui.js';
+import { fresh, build, collect, canBuild, value, refine, passive, chart, title, options, embark, detour, visit, land, extract, trade, maxHull, take, equip, unlocked, perks, } from './world.js';
+import { header, icon, nav, station, drydock, galaxy, stock, manifest, btn, row, rows, fitting, cost, pad, esc, } from './ui.js';
 const $ = (id) => document.getElementById(id);
 const deck = $('deck'), dialog = document.querySelector('dialog'), stars = $('stars');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -198,7 +199,12 @@ const manual = [
     [
         'Expeditions',
         'Gold lanes pay extra when held. Pick a field upgrade after each stop. Extract from the chart to keep your cargo. Field upgrades and drones expire at Helix.',
-        'Enter the gate to face a flagship and escape. Success pays 150% and opens the next region. A wreck saves 25% of copper and cobalt and loses all artifacts.',
+        'Enter the gate to face a flagship and escape. Success pays 150% and opens the next region. A wreck usually saves 25% of ore. Pax or a Salvager can protect more.',
+    ],
+    [
+        'Detours',
+        'Follow gold transmissions before taking the next route. Finish the objective to fit a prototype and bring its specialist home. Assign your crew at Helix.',
+        'Tap your hull on the chart for evolution recipes. Detours open rifts beyond the gate. Regions 1, 3 and 6 allow one, two and three extra encounters for 250%, 325% and 400% cargo.',
     ],
     [
         'Helix',
@@ -208,7 +214,10 @@ const manual = [
 ];
 function guide(n) {
     const [name, a, b] = manual[n];
-    modal('Handbook · ' + (n + 1) + ' / 4', name, '<p>' + a + '</p><p>' + b + '</p>', [btn('guide:' + ((n + 1) % 4), 'Next · ' + manual[(n + 1) % 4][0], 'primary'), btn('menu', 'Back')], 'menu');
+    modal('Handbook · ' + (n + 1) + ' / ' + manual.length, name, '<p>' + a + '</p><p>' + b + '</p>', [
+        btn('guide:' + ((n + 1) % manual.length), 'Next · ' + manual[(n + 1) % manual.length][0], 'primary'),
+        btn('menu', 'Back'),
+    ], 'menu');
 }
 function files() {
     modal('Local storage', 'Manage save', '<p>Export a copy to move your station and current expedition to another device. Import replaces this campaign.</p>', [
@@ -237,6 +246,64 @@ function restore() {
         fly(false, true);
     else if (s.run?.offer.length)
         choices();
+    else if (s.run?.debrief)
+        debrief();
+}
+function staff() {
+    const aboard = s.officer >= 0 ? crew[s.officer] : null;
+    modal('Helix  /  ' + s.crew.length + ' of 5 recruited', 'Flight crew', '<p>' +
+        (aboard
+            ? '“' + aboard[3] + '”  — ' + aboard[0]
+            : 'Answer a gold detour, meet its objective and extract safely to recruit a specialist.') +
+        '</p>' +
+        rows(crew.map(([name, role, effect], i) => {
+            const open = s.crew.includes(i);
+            return row('assign:' + i, icon(['tools', 'fight', 'galaxy', 'lab', 'ore'][i]) + name + ' · ' + role, effect, open ? (s.officer === i ? 'On duty' : 'Assign') : 'Missing', 'specialist ' + (s.officer === i ? 'chosen' : ''), !open);
+        })) +
+        '<p>One specialist flies with you. Switch freely at Helix.</p>', [btn('station', 'Back to Helix')]);
+}
+function side() {
+    const r = s.run;
+    const key = rift(r);
+    if (r.lead != null) {
+        const [, name, story, target, who] = leads[r.lead];
+        const mod = gifts[prototype(s, r, r.lead)];
+        modal('Open channel  /  ' + rooms[target][0], name, '<div class="transmission"><small>' +
+            crew[who][0] +
+            '  /  ' +
+            crew[who][1] +
+            '</small><p>' +
+            story +
+            '</p></div><p>' +
+            goal(target) +
+            '</p><p class="gold">' +
+            mod[0] +
+            ' • ' +
+            mod[1] +
+            '</p><p>' +
+            (s.crew.includes(who) || r.passengers.includes(who)
+                ? crew[who][0] + ' offers eight extra artifacts.'
+                : 'Bring ' + crew[who][0] + ' home to recruit a ' + crew[who][1].toLowerCase() + '.') +
+            '</p><p>Hull carries over. Return to this fork afterward.</p>', [btn('detour', 'Take the detour', 'primary'), btn('close', 'Back to chart')]);
+    }
+    else if (key) {
+        const rate = multipliers[r.rifts + 1];
+        modal('Unstable rift  /  ' + (r.rifts + 1) + ' of ' + riftLimit(r), rooms[key][0], '<p>' +
+            goal(key, true) +
+            '</p><div class="transmission"><small>Escape payout</small><h2>' +
+            multipliers[r.rifts] +
+            '% → ' +
+            rate +
+            '%</h2>' +
+            'Complete the objective to raise your multiplier. A miss seals the rift at your current rate.</div>' +
+            '<p class="gold">' +
+            r.hull +
+            ' hull • Dodge violet strikes. Crosswinds, no armor or repairs inside.</p><p>You still have to escape. A wreck forfeits the entire multiplier.</p>', [btn('detour', 'Risk it for ' + rate + '%', 'primary'), btn('close', 'Back to chart')]);
+    }
+}
+function debrief() {
+    const r = s.run;
+    modal('Expedition report  /  ' + r.hull + ' hull', esc(r.debrief), stock(r.cargo) + '<div class="transmission">' + esc(r.report) + '</div>', [btn('ack', 'Return to chart', 'primary')], 'ack');
 }
 function briefing(n, j) {
     const r = s.run || preview;
@@ -254,16 +321,18 @@ function briefing(n, j) {
                     ? 'Move two lanes and stop to pierce the column.'
                     : rig.lesson)
             : key === 'boss'
-                ? 'No extraction until you survive the chase. Win to bank 150%.'
+                ? 'No extraction until you survive the chase. Escape to bank at least 150%.'
                 : n === 6
                     ? 'Boost through obstacles and stay ahead of the wave.'
-                    : 'Hull carries over. Field upgrades last until you return.';
+                    : prize(key, region, false, s.officer) +
+                        (rooms[key][1] === 'fight' && r.history.length < 2 ? ' Expect a follow-up transmission.' : '');
     modal('Leg ' + (n + 1) + ' / 7 · ' + routes[region][0], title(key, region), '<p>' +
         d +
         '</p><p class="gold">' +
         line +
         '</p>' +
-        (!n
+        (r.lead != null ? '<p>Continuing closes the ' + leads[r.lead][1] + ' detour.</p>' : '') +
+        (!n && !s.runs
             ? '<p>Tap a lane or drag to steer. Weapons fire automatically. Extract after one leg to fund your first upgrade.</p>'
             : ''), [
         btn('enter:' + n + ':' + j, !n
@@ -282,16 +351,22 @@ function briefing(n, j) {
 function choices() {
     const r = s.run;
     const signal = r.find !== -1 && r.path.length === 3 ? [...story, ...notes][r.find] : null;
-    modal('Leg ' + r.path.length + ' complete · ' + r.hull + ' hull', signal ? signal[0] : 'Field upgrade', stock(r.cargo) +
+    modal('Leg ' + r.path.length + ' complete · ' + r.hull + ' hull', signal ? signal[0] : r.path.length === 6 ? 'Escape systems' : 'Field upgrade', stock(r.cargo) +
         '<p>' +
         (signal ? signal[1] : esc(r.report)) +
-        '</p><p class="pill">Choose a field upgrade</p>' +
-        rows(r.offer.map((k) => row('take:' + k, gifts[k][0], gifts[k][1], '+'))), [
-        ...(!r.trade && (r.cargo[2] >= 6 || (r.cargo[1] >= 40 && r.hull < maxHull(s)))
+        '</p><p class="pill">' +
+        (r.lead != null
+            ? 'Detour found · ' + leads[r.lead][1]
+            : r.path.length === 6
+                ? 'Choose a chase upgrade'
+                : 'Choose a field upgrade') +
+        '</p>' +
+        rows(r.offer.map((k) => row('take:' + k, gifts[k][0], perkText(s, r, k), evolves(s, r, k) ? 'Evolve' : '+', evolves(s, r, k) ? 'side' : ''))), [
+        ...(!r.trade && ((r.path.length !== 6 && r.cargo[2] >= 6) || (r.cargo[1] >= 40 && r.hull < maxHull(s)))
             ? [
                 '<div class="split">' +
                     btn('patch', '+1 hull · 40 Co', '', r.cargo[1] < 40 || r.hull >= maxHull(s)) +
-                    btn('reroll', 'Reroll · 6 artifacts', '', r.cargo[2] < 6) +
+                    (r.path.length === 6 ? '' : btn('reroll', 'Reroll · 6 artifacts', '', r.cargo[2] < 6)) +
                     '</div>',
             ]
             : []),
@@ -301,12 +376,18 @@ function choices() {
 function results() {
     const f = s.result;
     const tier = tiers.indexOf(s.wins.length);
-    modal(routes[f.region][0] + ' · ' + f.count + ' legs', f.wreck ? 'Tug rescue' : f.cleared ? 'Gate cleared' : 'Cargo secured', stock(f.cargo) +
+    modal(routes[f.region][0] + ' · ' + f.count + (f.count === 1 ? ' encounter' : ' encounters'), f.wreck ? 'Tug rescue' : f.cleared ? 'Gate cleared' : 'Cargo secured', stock(f.cargo) +
         '<p>' +
         (f.wreck
-            ? 'Recovered ' + (s.fit.slice(3).includes(3) ? 50 : 25) + '% of your ore. Artifacts were lost.'
-            : 'Cargo unloaded' + (f.cleared ? ' with a 50% gate bonus.' : '.') + ' Hull restored.') +
+            ? 'Recovered ' +
+                salvageRate(s) +
+                '% of ore. ' +
+                (s.officer === 4 ? 'Pax saved half the artifacts.' : 'Artifacts were lost.')
+            : 'Cargo unloaded' + (f.cleared ? ' at ' + (f.bonus ?? 150) + '%.' : '.') + ' Hull restored.') +
         '</p>' +
+        (f.recruits?.length
+            ? '<p class="pill">Crew joined • ' + f.recruits.map((i) => crew[i][0]).join(' & ') + '</p>'
+            : '') +
         (f.first
             ? '<p class="gold">' +
                 (s.wins.length === 10
@@ -331,7 +412,7 @@ function pause() {
     save();
     const g = pilot.g;
     modal(pilot.ghost ? 'Flight recorder' : 'Flight paused', title(g.key, g.zone), '<p>' +
-        rooms[g.key][2] +
+        (g.spec.mission ? goal(g.key, g.spec.mission === 'rift') : rooms[g.key][2]) +
         '</p><p>' +
         g.hull +
         ' hull · ' +
@@ -364,6 +445,10 @@ function fly(ghost = false, paused = false) {
         if (s.result) {
             cue(s.result.wreck ? 'hurt' : 'win');
             results();
+        }
+        else if (s.run?.debrief) {
+            cue('buy');
+            debrief();
         }
         else {
             cue('buy');
@@ -408,6 +493,22 @@ function action(id) {
         }
         show();
         panel(i);
+    }
+    if (a === 'crew')
+        staff();
+    if (a === 'assign' && !s.run && s.crew.includes(i)) {
+        s.officer = i;
+        show();
+        cue('buy');
+        staff();
+    }
+    if (a === 'side')
+        side();
+    if (a === 'detour' && detour(s))
+        fly();
+    if (a === 'ack' && s.run) {
+        delete s.run.debrief;
+        show();
     }
     if (a === 'rig')
         rigMenu();
@@ -475,16 +576,32 @@ function action(id) {
         choices();
     }
     if (a === 'take') {
+        const evolved = evolves(s, s.run, v);
         take(s, v);
         show();
-        flash(gifts[v][0] + ' fitted');
-        cue('buy');
+        if (evolved) {
+            const [name, detail] = gifts[evolution[s.rig]];
+            modal('Rig evolution  /  Online', name, '<div class="transmission">' + detail + '</div>', [
+                btn('close', 'Return to chart', 'primary'),
+            ]);
+            cue('win');
+        }
+        else {
+            if (s.run.lead == null && !rift(s.run))
+                flash(gifts[v][0] + ' fitted');
+            cue('buy');
+        }
     }
     if (a === 'manifest')
         modal('On board', 'Expedition log', manifest(s), [btn('close', 'Back to chart')]);
     if (a === 'extract')
         modal('Return flight', 'Extract cargo?', stock(s.run.cargo) +
-            '<p>Keep all cargo. Field upgrades and temporary drones will be dismantled.</p>', [btn('bank', 'Extract to Helix', 'primary'), btn('cancel', 'Keep exploring')], 'cancel');
+            '<p>Keep all cargo. Field upgrades and temporary drones will be dismantled.</p>' +
+            (s.run.passengers.length
+                ? '<p class="gold">Recruit ' +
+                    s.run.passengers.map((i) => crew[i][0]).join(' and ') +
+                    ' at Helix.</p>'
+                : ''), [btn('bank', 'Extract to Helix', 'primary'), btn('cancel', 'Keep exploring')], 'cancel');
     if (a === 'cancel' && s.run?.offer.length)
         choices();
     if (a === 'bank' && extract(s)) {
@@ -529,8 +646,10 @@ function action(id) {
         pilot.active = true;
     if (a === 'abandon')
         modal('Emergency return', 'Abandon flight?', '<p>The tug saves ' +
-            (s.fit.slice(3).includes(3) ? 50 : 25) +
-            '% of copper and cobalt. You lose all artifacts and field upgrades.</p>', [btn('resume', 'Resume', 'primary'), btn('rescue', 'Call tug', 'danger')], 'resume');
+            salvageRate(s) +
+            '% of ore. ' +
+            (s.officer === 4 ? 'Pax saves half the artifacts.' : 'Artifacts are lost.') +
+            ' Passengers and upgrades are lost.</p>', [btn('resume', 'Resume', 'primary'), btn('rescue', 'Call tug', 'danger')], 'resume');
     if (a === 'rescue') {
         pilot.g.dock();
         pilot.end(pilot.g.outcome());

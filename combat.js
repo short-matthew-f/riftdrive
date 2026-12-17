@@ -241,8 +241,8 @@ function boss(g, dt) {
   }
   if (exposed) {
     g.beam = Math.abs(x - g.x) < 44 ? { x, y } : null
-    if (g.beam && g.firing <= 0) {
-      g.firing = 0.17 / (1 + g.levels.rapid * 0.13)
+    if (g.beam && !g.jam && g.firing <= 0) {
+      g.firing = 0.17 / (g.mod('overclock') ? 2 : 1)
       damagePart(g, core, g.beamDamage * (merged(g) ? 2 : 1))
     }
     if (!core.hp) {
@@ -410,22 +410,17 @@ export function fight(g, dt) {
     if (g.cleared || g.docked) return
   } else {
     // An early win starts a short mop-up. Defense jobs still last the full watch.
-    if (!g.protect && !g.retreat && (g.key === 'rescue' ? g.saved >= 3 : g.kills >= 12)) {
+    if (
+      (!g.spec.danger || g.clock >= 18) &&
+      !g.protect &&
+      !g.retreat &&
+      (g.key === 'rescue' ? g.saved >= 3 : g.kills >= 12)
+    ) {
       g.retreat = true
       g.duration = Math.min(g.duration, g.clock + 6)
       g.event('message', 'Objective met • Reinforcements stopped')
     }
     if (g.clock >= g.duration || (g.retreat && !g.foes.length && !g.shots.some((s) => s.hostile))) {
-      if (g.protect ? g.ally.hp : g.key === 'rescue' ? g.saved >= 3 : g.kills >= 12) {
-        g.loot(0, g.ship, 30)
-        g.reward = 'Objective met • +30 copper'
-      } else
-        g.reward =
-          (g.protect
-            ? 'Ally lost'
-            : g.key === 'rescue'
-              ? g.saved + '/3 pilots saved'
-              : g.kills + '/12 kills') + ' • Bonus missed'
       g.finishPart()
       return
     }
@@ -469,10 +464,11 @@ export function fight(g, dt) {
     }
     return false
   })
-  if (g.firing <= 0 && !(g.mode === 3 && g.bossStage)) {
-    g.firing = 0.21 / (1 + g.levels.fire * 0.12)
+  if (!g.jam && g.firing <= 0 && !(g.mode === 3 && g.bossStage)) {
+    g.firing = 0.21 / (g.mod('overclock') ? 2 : 1) / (g.spec.officer === 1 ? 1.25 : 1)
     g.shoot(g.x, g.y - 18, 0, -590, false)
     if (merged(g)) g.shots.at(-1).force = 2
+    if (g.mod('twinshot')) for (const side of [-1, 1]) g.shoot(g.x + side * 25, g.y, 0, -590, false)
     if (g.model === 5)
       for (const side of [-1, 1])
         g.shoot(g.x + side * 16, g.y - 7, side * (78 + 66 * Math.sin(g.time * 5)), -540, false)

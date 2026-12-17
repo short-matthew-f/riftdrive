@@ -192,9 +192,35 @@ export class Pilot {
   hint() {
     const g = this.g
     if (this.ghost) return 'Flight recorder • 2× replay'
+    if (g.fissure) return 'Rift strike • Leave the violet lane'
+    if (g.spec.mission && !g.mode)
+      return (g.counter.machine ?? 0) >= g.salvageGoal
+        ? 'Gears secured • Survive to keep the haul'
+        : 'Cut gears • ' + (g.counter.machine ?? 0) + '/' + g.salvageGoal + ' recovered • Avoid blasts'
+    if (g.mode === 2 && g.spec.stage !== 6)
+      return 'Chain 5 clean passes • Best ' + g.bestChain + ' • Boost to phase'
+    if (g.strain > 0.7 || (g.jam && g.mode))
+      return 'Overclock • Move to vent ' + Math.round(g.strain * 100) + '% heat'
     if (g.spec.deep && g.clock < 3) return 'Deep orbit • Counter the crosswind'
     if (g.mode === 3)
       return g.bossStage ? 'Hold the cutter over the exposed core' : 'Break both wings • Dodge red sights'
+    const job = g.contract
+    if (job)
+      return (
+        job.name +
+        ' ' +
+        job.count +
+        '/' +
+        job.need +
+        ' • ' +
+        (job.count >= job.need
+          ? 'Bonus secured'
+          : job.stat === 'machine'
+            ? 'Cut gears, avoid blasts'
+            : job.stat === 'cobalt'
+              ? 'Chain the blue deposits'
+              : 'Hold gold lanes')
+      )
     if (g.mark) return 'Hold the gold lane • ' + (g.mod('yield') ? 18 : 6) + ' copper'
     if (g.jam) return 'Beam cooling • Find an open lane'
     if (!g.mode && g.clock < 5 && g.key === 'harvest') return 'Tap a lane or drag to fly • Pulse breaks ore'
@@ -212,7 +238,18 @@ export class Pilot {
       g.mode === 3
         ? Math.round((1 - g.progress) * 100) + '% · ' + Math.ceil(g.duration - g.clock) + 's'
         : Math.max(0, Math.ceil(g.duration - g.clock)) + 's'
-    set('distance', (this.ghost ? 'Replay' : 'Leg ' + (g.spec.stage + 1) + ' / 7') + ' · ' + remain)
+    set(
+      'distance',
+      (this.ghost
+        ? 'Replay'
+        : g.spec.mission === 'lead'
+          ? 'Distress call'
+          : g.spec.mission === 'rift'
+            ? 'Rift ' + g.spec.danger
+            : 'Leg ' + (g.spec.stage + 1) + ' / 7') +
+        ' · ' +
+        remain,
+    )
     el('progress').style.width = 100 * g.progress + '%'
     set('tip', this.hint())
     set('hp', g.hull + '/' + g.maxHull + (g.armor ? ' +' + g.armor : ''))
@@ -235,11 +272,7 @@ export class Pilot {
     b.style.setProperty('--charge', Math.round(100 * g.boost) + '%')
     set(
       'pulse',
-      g.cool
-        ? 'Pulse · ' + Math.ceil(g.cool) + 's'
-        : g.model === 2 && !g.extraCharge
-          ? 'Pulse ×2'
-          : 'Pulse',
+      g.cool ? 'Pulse · ' + Math.ceil(g.cool) + 's' : g.model === 2 && !g.extraCharge ? 'Pulse ×2' : 'Pulse',
     )
     set(
       'boost',

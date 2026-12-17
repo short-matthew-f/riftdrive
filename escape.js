@@ -56,7 +56,8 @@ function gain(g, n) {
   g.trigger('pass', g.ship)
   g.bestChain = Math.max(g.bestChain || 0, g.near)
   if (g.near % 5 === 0) {
-    const credits = 10 + g.near
+    const credits = 10 + g.near + (g.mod('wager') ? 60 : 0)
+    if (g.mod('wager')) g.loot(3, g.ship, 3)
     g.loot(0, g.ship, credits)
     g.event('message', g.near + ' clean passes • +' + credits + ' copper')
   }
@@ -64,6 +65,12 @@ function gain(g, n) {
 }
 function crash(g) {
   if (g.invuln || g.pulseTime || g.boostTime || guard(g)) return
+  if (g.decoys) {
+    g.decoys--
+    g.invuln = 1
+    g.event('message', 'Decoy deployed • ' + g.decoys + ' left')
+    return
+  }
   g.near = 0
   g.pressure += 0.18
   g.event('crash', g.ship)
@@ -72,7 +79,8 @@ function crash(g) {
 export function boost(g) {
   if (g.mode !== 2 || g.docked || g.cleared || g.boost < 1 || g.boostTime) return false
   g.boost = 0
-  g.boostTime = 2.25 + (g.module(2) || g.mod('boost') ? 1 : 0)
+  g.boostTime =
+    2.25 + Number(g.spec.officer === 2) + (g.mod('burn') ? 2 : 0) + (g.module(2) || g.mod('boost') ? 1 : 0)
   g.pressure = Math.max(0, g.pressure - 0.28)
   g.event('rush', g.ship)
   return true
@@ -97,9 +105,7 @@ function threats(g, dt) {
     g.lock = null
     g.threat = key === 'solar' ? 4.9 : key === 'devourer' ? 3.7 : g.key === 'pursuit' ? 3.25 : 5.5
     if (
-      key === 'solar'
-        ? Math.abs(g.x - g.cover) > 51
-        : Math.abs(g.x - g.aimX) < (key === 'devourer' ? 58 : 24)
+      key === 'solar' ? Math.abs(g.x - g.cover) > 51 : Math.abs(g.x - g.aimX) < (key === 'devourer' ? 58 : 24)
     )
       crash(g)
     else gain(g, 0.25)

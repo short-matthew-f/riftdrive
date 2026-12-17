@@ -674,3 +674,85 @@ dialog:has(.rows > .row:nth-child(6)) .row span {
   color: var(--gold);
   font-size: 4cqw;
 }
+.roster {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-height: 9.8cqw;
+  background: #0c2139ec;
+  border-color: #347477;
+  color: var(--aqua);
+  font-size: 3.8cqw;
+}
+.roster svg {
+  width: 5cqw;
+  height: 5cqw;
+}
+.node span {
+  font: 700 3cqw DM;
+  letter-spacing: 0;
+  color: var(--gold);
+}
+.row.side {
+  border-color: #efb165;
+  background: linear-gradient(117deg, #482e21, #251b26 70%);
+  box-shadow: inset 1cqw 0 #ffbe71;
+  padding-left: 4.2cqw;
+}
+.side em,
+.side b {
+  color: #ffd097;
+}
+.row.portal {
+  background: radial-gradient(ellipse at right, #603989, #271f44 70%);
+  border-color: #d4a1ff;
+  box-shadow: inset 1cqw 0 #d4a1ff;
+}
+.portal em,
+.portal b {
+  color: #ebcaff;
+}
+.side em {
+  font-size: 3.2cqw;
+}
+.transmission {
+  border: 1px solid #317979;
+  background: linear-gradient(115deg, #103449, #0c2037);
+  color: #d8f4ff;
+  border-radius: 2.2cqw;
+  padding: 3.5cqw;
+  margin: 3cqw 0;
+  line-height: 1.4;
+}
+.transmission small {
+  color: var(--aqua);
+}
+.transmission h2 {
+  color: var(--gold);
+  margin: 2cqw;
+}
+dialog:has(.transmission) p {
+  margin-block: 2.1cqw;
+}
+dialog:has(.rows) .pill {
+  font-size: 4cqw;
+}
+#deck:has(.side) .hint {
+  font-size: 3.05cqw;
+}
+.specialist b {
+  display: flex;
+  align-items: center;
+  gap: 1.4cqw;
+}
+.specialist b svg {
+  color: var(--aqua);
+  width: 4.4cqw;
+  height: 4.4cqw;
+}
+.specialist:disabled svg {
+  color: #a3b4d0;
+}
+dialog .transmission p:last-child {
+  margin-bottom: 0;
+}

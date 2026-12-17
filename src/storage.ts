@@ -1,3 +1,4 @@
+import { leads, rift, riftLimit, crew, multipliers } from './expedition.js'
 import {
   fresh,
   accessible,
@@ -17,7 +18,7 @@ const nums = (v: number[], n: number, limit?: number) =>
   Array.isArray(v) && v.length === n && v.every((x) => int(x, limit))
 const mods = (a: string[]) =>
   Array.isArray(a) &&
-  a.length <= 6 &&
+  a.length <= 9 &&
   new Set(a).size === a.length &&
   a.every((k) => typeof k === 'string' && Object.hasOwn(gifts, k))
 function loadout(s: Load) {
@@ -35,6 +36,9 @@ function loadout(s: Load) {
 export function validTape(t: Tape) {
   const a = t.spec
   return (
+    int((a.officer ?? -1) + 1, crew.length) &&
+    (a.mission === undefined || ['lead', 'rift'].includes(a.mission)) &&
+    int(a.danger ?? 0, 3) &&
     int(a.paint ?? 0, 9) &&
     int(t.ticks, 12602) &&
     loadout(a) &&
@@ -85,6 +89,16 @@ export function decode(raw: string): Save {
       nums(s.wins, s.wins.length, 9) &&
       s.wins.every((z, i) => i === z),
   )
+  // Older Expeditions saves have no roster or detours. Preserve active flight tapes.
+  const legacy = s.crew === undefined
+  if (legacy) {
+    s.crew = []
+    s.officer = -1
+    if (s.run) Object.assign(s.run, { history: [], passengers: [], rifts: 0, sealed: false })
+  }
+  const list = (v: number[], max: number, n = crew.length) =>
+    Array.isArray(v) && v.length <= max && nums(v, v.length, n - 1) && new Set(v).size === v.length
+  check(list(s.crew, crew.length) && (s.officer === -1 || s.crew.includes(s.officer)))
   if (s.last) check(validTape(s.last))
   const r = s.run
   if (r) {
@@ -104,15 +118,38 @@ export function decode(raw: string): Save {
         int(r.find + 1, 8) &&
         typeof r.report === 'string',
     )
+    check(
+      list(r.history, 2, leads.length) &&
+        list(r.passengers, r.history.length) &&
+        r.passengers.every((i) => r.history.some((id) => leads[id][4] === i)) &&
+        int(r.rifts, riftLimit(r)) &&
+        typeof r.sealed === 'boolean' &&
+        (!r.sealed || r.rifts < 3) &&
+        (!(r.rifts || r.sealed) || r.path.length >= 6) &&
+        (r.lead === undefined ||
+          (int(r.lead, leads.length - 1) &&
+            r.path.length > 0 &&
+            r.path.length < 6 &&
+            r.history.length < 2 &&
+            !r.history.includes(r.lead))) &&
+        (r.debrief === undefined ||
+          (!r.tape && !r.offer.length && typeof r.debrief === 'string' && r.debrief.length > 0)),
+    )
     r.path.forEach((n, i) => check(options(s, { ...r, path: r.path.slice(0, i) }).includes(n)))
+    if (legacy && r.offer.length) r.offer = draft(s, r)
     if (r.offer.length) check(JSON.stringify(r.offer) === JSON.stringify(draft(s, r)))
     if (r.tape) {
       check(validTape(r.tape) && !r.offer.length)
       const a = r.tape.spec
       check(
-        a.stage === r.path.length - 1 &&
+        a.stage === r.path.length - Number(!a.mission) &&
           a.region === r.region &&
-          a.key === chart(s, r)[a.stage][r.path[a.stage]].key &&
+          (a.officer ?? -1) === s.officer &&
+          (a.mission === 'rift'
+            ? a.key === rift(r) && a.danger === r.rifts + 1
+            : a.mission === 'lead'
+              ? r.lead != null && a.key === leads[r.lead][3] && !a.danger
+              : !a.danger && a.key === chart(s, r)[a.stage][r.path[a.stage]].key) &&
           a.rig === s.rig &&
           a.hull === r.hull &&
           a.drones === r.drones &&
@@ -124,7 +161,16 @@ export function decode(raw: string): Save {
     } else check(r.path.length <= 6)
   }
   const f = s.result
-  if (f) check(!r && int(f.region, 9) && nums(f.cargo, 3) && int(f.count, 7) && int(f.find + 1, 8))
+  if (f)
+    check(
+      !r &&
+        int(f.region, 9) &&
+        nums(f.cargo, 3) &&
+        int(f.count, 12) &&
+        list(f.recruits ?? [], 2) &&
+        [100, ...multipliers].includes(f.bonus ?? 100) &&
+        int(f.find + 1, 8),
+    )
   return s
 }
 export function load(raw: string | null) {

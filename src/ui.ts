@@ -1,3 +1,4 @@
+import { crew, leads, multipliers, rift, evolution, pairs, prototype, prize } from './expedition.js'
 import { facilities, gear, slots, pilots, rigs, routes, rooms, gifts, limits } from './content.js'
 import {
   price,
@@ -17,6 +18,7 @@ import {
 } from './world.js'
 import { builds } from '../builds.js'
 const paths: Record<string, string> = {
+  crew: 'M8 12a4 4 0 1 0 0-8 4 4 0 1 0 0 8M1 21v-2q7-9 14 0v2M15 5q7 3 0 7M17 15q5 1 5 6',
   station: 'M2 9l10-6 10 6v7l-10 6-10-6z M2 9l10 6 10-6M12 15v7M7 6l10 6',
   ship: 'M12 2L3 21l9-4 9 4zM12 9v7M8 22l4-2 4 2',
   galaxy: 'M12 2l2 7 7 3-7 2-2 8-2-8-8-2 8-3zM19 2v4m-2-2h4M4 17v4m-2-2h4',
@@ -154,7 +156,13 @@ export function station(s: Save) {
     lv +
     ' upgrade' +
     (lv === 1 ? '' : 's') +
-    '</small></div>' +
+    '</small>' +
+    btn(
+      'crew',
+      icon('crew') + 'Crew ' + s.crew.length + '/5' + (s.officer >= 0 ? ' · ' + crew[s.officer][0] : ''),
+      'roster',
+    ) +
+    '</div>' +
     stock(s.stock) +
     '<div class="heading">Station facilities <span> ' +
     s.levels.filter(Boolean).length +
@@ -203,10 +211,7 @@ export function drydock(s: Save) {
     '<div class="parts">' +
     s.fit
       .map((v, i) =>
-        btn(
-          'fit:' + i,
-          '<small>' + slots[i] + '</small><b>' + gear[Math.min(i, 3)][v][0] + '</b><em>›</em>',
-        ),
+        btn('fit:' + i, '<small>' + slots[i] + '</small><b>' + gear[Math.min(i, 3)][v][0] + '</b><em>›</em>'),
       )
       .join('') +
     '</div>' +
@@ -249,7 +254,7 @@ export function galaxy(s: Save, r: Run) {
         })
       const ready = n === i && allowed.includes(j),
         done = r.path[n] === j,
-        hidden = n > i + 1 + s.levels[5] && n < 5
+        hidden = n > i + 1 + s.levels[5] + (s.officer === 2 ? 2 : 0) && n < 5
       const kind = hidden ? 'unknown' : rooms[key][1]
       nodes +=
         '<button style="left:' +
@@ -266,13 +271,28 @@ export function galaxy(s: Save, r: Run) {
         '" ' +
         (ready ? '' : 'disabled') +
         '>' +
-        icon(done ? 'check' : kind) +
+        (ready && n > 0 && n < 5 ? '' : icon(done ? 'check' : kind)) +
         '<b>' +
         (hidden ? 'Unknown' : rooms[key][0]) +
-        '</b></button>'
+        '</b>' +
+        (ready && n > 0 && n < 5 ? '<span>' + prize(key, z, true, s.officer) + '</span>' : '') +
+        '</button>'
     }),
   )
   const live = !!s.run
+  const portal = rift(r)
+  let extra = ''
+  if (r.lead != null) {
+    const [, name, , , id] = leads[r.lead]
+    extra = row('side', name, crew[id][0] + ' · ' + gifts[prototype(s, r, r.lead)][0], 'Detour ›', 'side')
+  } else if (portal)
+    extra = row(
+      'side',
+      'Enter the rift',
+      rooms[portal][0] + ' · No armor or repairs',
+      multipliers[r.rifts + 1] + '% ›',
+      'side portal',
+    )
   return (
     '<div class="region">' +
     btn('prev', '‹', '', live || !z) +
@@ -289,7 +309,8 @@ export function galaxy(s: Save, r: Run) {
     nodes +
     '</div>' +
     (live
-      ? '<div class="brief">' +
+      ? extra +
+        '<div class="brief">' +
         btn(
           'manifest',
           r.hull + ' hull · ' + r.mods.length + ' mod' + (r.mods.length === 1 ? '' : 's') + '  ›',
@@ -302,10 +323,12 @@ export function galaxy(s: Save, r: Run) {
         r.cargo[2] +
         ' art.</small></div><p class="hint">' +
         (i === 6
-          ? 'Gate crossed • Survive the chase to bank 150%'
-          : i === 5
-            ? 'Beyond the gate you must survive the chase.'
-            : 'Choose a lit route or bring your haul home.') +
+          ? 'Survive the chase to bank ' + multipliers[r.rifts] + '% of your cargo.'
+          : extra
+            ? 'Detour expires when you take the next route.'
+            : i === 5
+              ? 'Beyond the gate you must survive the chase.'
+              : 'Choose a lit route or bring your haul home.') +
         '</p>' +
         (i === 6
           ? btn('node:6:0', 'Begin escape', 'primary')
@@ -349,6 +372,8 @@ export function fitting(s: Save, k: number) {
 }
 export function manifest(s: Save) {
   const r = s.run!
+  const evo = evolution[s.rig]
+  const names = r.passengers.map((i) => crew[i][0])
   return (
     stock(r.cargo) +
     '<p>' +
@@ -357,9 +382,22 @@ export function manifest(s: Save) {
     maxHull(s) +
     ' hull · ' +
     r.drones +
-    ' extra drones</p><p>' +
-    (r.mods.map((k) => '<b>' + gifts[k][0] + '</b> · ' + gifts[k][1]).join('<br>') ||
-      'No field upgrades yet.') +
+    ' extra drones</p>' +
+    (names.length ? '<p class="gold">Bring home ' + names.join(' and ') + '</p>' : '') +
+    '<div class="transmission"><small>' +
+    gifts[evo][0] +
+    ' · ' +
+    (r.mods.includes(evo) ? 'Online' : 'Evolution') +
+    '</small><p>' +
+    pairs[s.rig].map((k) => (r.mods.includes(k) ? '✓ ' : '') + gifts[k][0]).join(' + ') +
+    '</p>' +
+    gifts[evo][1] +
+    '</div>' +
+    '<p>' +
+    (r.mods
+      .filter((k) => k !== evo)
+      .map((k) => '<b>' + gifts[k][0] + '</b> · ' + gifts[k][1])
+      .join('<br>') || 'No field upgrades yet.') +
     '</p>'
   )
 }

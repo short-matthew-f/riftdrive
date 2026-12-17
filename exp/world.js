@@ -1,3 +1,4 @@
+import { crew, discover, leads, prototype, multipliers, rift, riftLimit, evolves, evolution, pairs, salvageRate, } from './expedition.js';
 import { rooms, rigs, routes, jobs, mines, limits, gear, gifts } from './content.js';
 export function random(seed) {
     let n = seed >>> 0;
@@ -9,6 +10,8 @@ export function random(seed) {
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export function fresh() {
     return {
+        crew: [],
+        officer: -1,
         medals: [],
         paint: 0,
         version: 1,
@@ -156,6 +159,10 @@ export function embark(s, z, seed, deep = false) {
         seed,
         deep,
         region: z,
+        history: [],
+        passengers: [],
+        rifts: 0,
+        sealed: false,
         path: [],
         mods: [],
         cargo: [0, 0, 0],
@@ -169,18 +176,52 @@ export function embark(s, z, seed, deep = false) {
     return true;
 }
 export function draft(s, r) {
-    const rng = random(r.seed + r.path.length * 347);
-    const pool = Object.keys(gifts).filter((k) => !r.mods.includes(k) && gifts[k][2] <= s.levels[2]);
-    if (r.trade === 'reroll') {
-        const original = draft(s, { ...r, trade: undefined });
-        const fresh = pool.filter((k) => !original.includes(k));
-        // With five remaining cards the new offer can share one card.
-        while (fresh.length < 3)
-            fresh.push(original.pop());
-        pool.splice(0, pool.length, ...fresh);
+    const n = r.path.length;
+    if (n === 6)
+        return ['decoy', 'burn', 'wager'];
+    const rng = random(r.seed + n * 347 + (r.path[n - 1] ?? 0) * 941);
+    const pool = Object.keys(gifts).filter((k) => {
+        if (r.mods.includes(k) || gifts[k][2] > s.levels[2])
+            return false;
+        if (k === 'fire' && s.fit[1] === 1)
+            return false;
+        if (k === 'armor' && r.deep)
+            return false;
+        if (k === 'scout' &&
+            !r.drones &&
+            s.fit[0] !== 4 &&
+            ![1, 2].includes(s.fit[2]) &&
+            !['hive', 'salvage', 'mutiny'].some((m) => r.mods.includes(m)))
+            return false;
+        if (n === 5 &&
+            !evolves(s, r, k) &&
+            !['boost', 'armor', 'focus', 'battery', 'overload', 'singular', 'ricochet'].includes(k))
+            return false;
+        return true;
+    });
+    // A late draft can exhaust useful cards. Fill short offers with combat hardware.
+    const original = r.trade === 'reroll' ? draft(s, { ...r, trade: undefined }) : [];
+    for (const key of original) {
+        const index = pool.indexOf(key);
+        if (index >= 0)
+            pool.splice(index, 1);
     }
+    for (const k of ['overclock', 'mutiny', 'lens', 'reserve', 'twinshot']) {
+        if (pool.length >= 3)
+            break;
+        if (!r.mods.includes(k) && !original.includes(k))
+            pool.push(k);
+    }
+    while (pool.length < 3 && original.length)
+        pool.push(original.pop());
     const pick = [];
-    for (let i = 0; i < 3 && pool.length; i++)
+    if (!r.trade && n < 5) {
+        const pair = pairs[s.rig];
+        const wanted = pair.find((k) => pool.includes(k) && evolves(s, r, k));
+        if (wanted && n >= 3)
+            pick.push(...pool.splice(pool.indexOf(wanted), 1));
+    }
+    while (pick.length < 3 && pool.length)
         pick.push(pool.splice(Math.floor(rng() * pool.length), 1)[0]);
     return pick;
 }
@@ -196,7 +237,7 @@ export function trade(s, action) {
         r.trade = action;
     }
     else {
-        if (r.cargo[2] < 6)
+        if (r.cargo[2] < 6 || r.path.length === 6)
             return false;
         r.cargo[2] -= 6;
         r.trade = action;
@@ -208,6 +249,8 @@ export function take(s, id) {
     const r = s.run;
     if (!r?.offer.includes(id))
         return false;
+    if (evolves(s, r, id))
+        r.mods.push(evolution[s.rig]);
     r.mods.push(id);
     if (id === 'armor')
         r.hull = Math.min(maxHull(s), r.hull + 2);
@@ -216,10 +259,12 @@ export function take(s, id) {
 }
 export function visit(s, j) {
     const r = s.run;
-    if (!r || r.tape || r.offer.length || !options(s, r).includes(j))
+    if (!r || r.tape || r.debrief || r.offer.length || !options(s, r).includes(j))
         return false;
     const stage = r.path.length, key = chart(s, r)[stage][j].key;
     delete r.trade;
+    delete r.lead;
+    delete r.debrief;
     r.path.push(j);
     const seed = (r.seed + (stage + 1) * 7301 + j * 34859) >>> 0;
     r.report = '';
@@ -231,36 +276,54 @@ export function visit(s, j) {
     else if (key === 'relay') {
         r.find = s.signal < 4 ? s.signal : 4 + (seed % 4);
         r.cargo[2] += 3;
+        discover(s, r, key, true);
         r.report = 'Signal recorded • Bring it home to decode';
         r.offer = draft(s, r);
     }
     else {
-        r.tape = {
-            ticks: 0,
-            commands: [],
-            spec: {
-                deep: r.deep,
-                paint: s.paint,
-                region: r.region,
-                stage,
-                seed,
-                key,
-                hull: r.hull,
-                drones: r.drones,
-                mods: [...r.mods],
-                levels: [...s.levels],
-                rig: s.rig,
-                fit: [...s.fit],
-                perks: perks(s),
-            },
-        };
+        launch(s, r, key, stage, seed);
     }
+    return true;
+}
+function launch(s, r, key, stage, seed, mission) {
+    r.tape = {
+        ticks: 0,
+        commands: [],
+        spec: {
+            ...(mission ? { mission, danger: mission === 'rift' ? r.rifts + 1 : 0 } : {}),
+            officer: s.officer,
+            deep: r.deep,
+            paint: s.paint,
+            region: r.region,
+            stage,
+            seed,
+            key,
+            hull: r.hull,
+            drones: r.drones,
+            mods: [...r.mods],
+            levels: [...s.levels],
+            rig: s.rig,
+            fit: [...s.fit],
+            perks: perks(s),
+        },
+    };
+}
+export function detour(s) {
+    const r = s.run;
+    if (!r || r.offer.length || r.tape || r.debrief)
+        return false;
+    const key = r.lead != null ? leads[r.lead][3] : rift(r);
+    if (!key)
+        return false;
+    const seed = (r.seed + r.path.length * 41539 + r.rifts * 34987) >>> 0;
+    launch(s, r, key, r.path.length, seed, r.lead != null ? 'lead' : 'rift');
     return true;
 }
 export function land(s, out) {
     const r = s.run;
     if (!r?.tape)
         return;
+    const { key, mission } = r.tape.spec;
     s.last = r.tape;
     r.tape = null;
     r.hull = out.hull;
@@ -272,12 +335,51 @@ export function land(s, out) {
         r.cargo[i] += out.cargo[i];
     if (bounty) {
         r.cargo[0] += bounty;
-        r.report += ' · +' + bounty + ' copper';
+        if (!mission)
+            r.report += ' · +' + bounty + ' Cu freight';
     }
     if (out.failed)
         return extract(s, true);
+    if (mission === 'lead' && r.lead != null) {
+        const id = r.lead, [, name, , , contact] = leads[id];
+        r.history.push(id);
+        delete r.lead;
+        r.debrief = name;
+        if (out.met) {
+            const mod = prototype(s, r, id);
+            r.mods.push(mod);
+            if (s.crew.includes(contact) || r.passengers.includes(contact)) {
+                r.cargo[2] += 8;
+                r.report = crew[contact][0] + ' sent 8 artifacts.';
+            }
+            else {
+                r.passengers.push(contact);
+                r.report =
+                    crew[contact][0] +
+                        ' is aboard. Return safely to recruit your new ' +
+                        crew[contact][1].toLowerCase() +
+                        '.';
+            }
+            r.report += ' ' + gifts[mod][0] + ' fitted • ' + gifts[mod][1];
+        }
+        else
+            r.report = 'Contact lost • ' + out.report + '. Keep the salvage and rejoin your route.';
+        return;
+    }
+    if (mission === 'rift') {
+        if (out.met)
+            r.rifts++;
+        else
+            r.sealed = true;
+        r.debrief = out.met ? 'Rift cleared' : 'Rift collapsed';
+        r.report = out.report + ' • Escape for ' + multipliers[r.rifts] + '% cargo.';
+        if (out.met && r.rifts === riftLimit(r) && r.rifts < 3)
+            r.report += ' Deeper rifts open in ' + routes[r.rifts === 1 ? 2 : 5][0] + '.';
+        return;
+    }
     if (r.path.length === 7)
         return extract(s, false);
+    discover(s, r, key, !!out.met);
     if (r.path.length === 3 && r.path[2] === 1 && s.signal >= 4 && s.levels[5]) {
         r.cargo[2] += 8;
         r.report += ' • Hidden forge +8 artifacts';
@@ -289,8 +391,12 @@ export function extract(s, wreck = false) {
     if (!r || r.tape || (!wreck && r.path.length === 6))
         return false;
     const cleared = !wreck && r.path.length === 7, first = cleared && !s.wins.includes(r.region);
-    const salvager = s.fit.slice(3).includes(3);
-    const cargo = r.cargo.map((n, i) => Math.floor(n * (wreck ? (i === 2 ? 0 : salvager ? 0.5 : 0.25) : cleared ? 1.5 : 1)));
+    const recruits = wreck ? [] : r.passengers.filter((i) => !s.crew.includes(i));
+    s.crew.push(...recruits);
+    if (s.officer === -1 && s.crew.length)
+        s.officer = s.crew[0];
+    const bonus = cleared ? multipliers[r.rifts] : 100;
+    const cargo = r.cargo.map((n, i) => Math.floor((n * (wreck ? (i === 2 ? (s.officer === 4 ? 50 : 0) : salvageRate(s)) : bonus)) / 100));
     cargo.forEach((n, i) => (s.stock[i] += n));
     if (first)
         s.wins.push(r.region);
@@ -311,7 +417,13 @@ export function extract(s, wreck = false) {
         wreck,
         cargo,
         region: r.region,
-        count: r.path.length,
+        count: r.path.length +
+            r.history.length +
+            r.rifts +
+            Number(r.sealed) +
+            Number(!!wreck && !!s.last?.spec.mission),
+        recruits,
+        bonus,
         find: wreck ? -1 : r.find,
         first,
     };

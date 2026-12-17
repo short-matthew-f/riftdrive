@@ -196,11 +196,7 @@ export function renderer(canvas) {
     if (r.flash) poly(corners[id], '#ffffff60')
     if (k < 4 && r.max) {
       const w = r.hp < 10 ? 9 : r.hp < 100 ? 12 : 16
-      poly(
-        [-w, 6, -w + 3, 3, w - 3, 3, w, 6, w, 16, w - 3, 19, -w + 3, 19, -w, 16],
-        '#06091ff5',
-        col + 'ad',
-      )
+      poly([-w, 6, -w + 3, 3, w - 3, 3, w, 6, w, 16, w - 3, 19, -w + 3, 19, -w, 16], '#06091ff5', col + 'ad')
       label(0, 11, Math.ceil(r.hp), 14, '#fff')
     }
     c.restore()
@@ -719,6 +715,11 @@ export function renderer(canvas) {
       col = builds[g.build].color
     c.save()
     if (g.build === 'lancer') {
+      for (const v of r.trails || []) {
+        c.globalAlpha = 0.6
+        for (let y = 0; y < g.y - 12; y += 12)
+          line(v.x + Math.sin(t * 18 + y) * 7, y, v.x + Math.sin(t * 18 + y + 12) * 7, y + 12, '#91efff', 2)
+      }
       for (const b of r.beams) {
         c.globalAlpha = reduced.matches ? 0.45 : Math.min(1, b.life * 6)
         box(b.x - b.width, 0, b.width * 2, g.y, col + '45')
@@ -772,8 +773,7 @@ export function renderer(canvas) {
     c.drawImage(bg, 0, 0, 400, 540)
     c.save()
     shake = Math.max(0, shake - dt)
-    if (shake && !reduced.matches)
-      c.translate(shake * 14 * Math.sin(t * 100), shake * 13 * Math.cos(t * 190))
+    if (shake && !reduced.matches) c.translate(shake * 14 * Math.sin(t * 100), shake * 13 * Math.cos(t * 190))
     const fast = g.mode === 2
     if (!reduced.matches)
       for (const star of dust) {
@@ -813,6 +813,31 @@ export function renderer(canvas) {
       line(x, y - 28, x, 0, '#98ffff48', 1.5)
       c.setLineDash([])
       battle(g, t)
+    }
+    if (g.spec.mission === 'rift') {
+      for (const edge of [3, 397]) {
+        line(edge, 0, edge, 540, '#b065ff', 2)
+        for (let h = 0; h < 540; h += 36) {
+          const offset = (edge === 3 ? 1 : -1) * (5 + Math.sin(h + (reduced.matches ? 0 : t * 4)) * 4)
+          line(edge, h, edge + offset, h + 15, '#ecabff99', 2)
+          line(edge + offset, h + 15, edge, h + 36, '#9a50ff', 1)
+        }
+      }
+    }
+    if (g.fissure) {
+      const { x, radius, left } = g.fissure
+      const span = Math.min(1, left / 1.45) * radius
+      box(x - radius, 0, radius * 2, 540, '#bd38ff42')
+      for (const d of [-1, 1]) {
+        line(x + d * radius, 0, x + d * radius, 540, '#edafff', 2)
+        line(x + d * span, 0, x + d * span, 540, '#ffdcff', 2)
+        for (let h = 25; h < 540; h += 60) {
+          const u = x + d * (radius - 6)
+          line(u, h, u - d * 8, h - 8, '#ffcfff', 2)
+          line(u, h, u - d * 8, h + 8, '#ffcfff', 2)
+        }
+      }
+      label(clamp(x, 45, 355), 70, left.toFixed(1) + 's', 18, '#fff')
     }
     if (!reduced.matches && g.started) {
       recoil = Math.max(0, recoil - dt)

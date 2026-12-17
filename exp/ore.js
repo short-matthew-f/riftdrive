@@ -59,6 +59,8 @@ export function row(g, y) {
                                                             ? 0
                                                             : 3;
         }
+        if ((g.spec.mission || (g.spec.stage && g.key === 'mist')) && col === focus && n % 2 === 0)
+            k = 12;
         const max = Math.ceil(hp[k] * (1 + 0.48 * g.zone + g.spec.stage * 0.065));
         g.rocks.push({
             x: 32 + 56 * col,
@@ -169,7 +171,8 @@ export function mine(g, dt) {
         g.finishPart();
         return;
     }
-    survey(g, dt);
+    if (!g.spec.mission)
+        survey(g, dt);
     if ((g.wait -= dt) <= 0 && g.clock < g.duration - 240 / g.speed) {
         row(g, -28);
         g.wait += 56 / g.speed;
@@ -196,14 +199,15 @@ export function mine(g, dt) {
             g.jam = 1.45;
     }
     if (r && !g.jam && !g.firing) {
-        g.firing = 0.18;
+        g.firing = g.mod('overclock') ? 0.09 : 0.18;
         const d = g.beamDamage * (merged(g) ? 2 : 1);
         g.breakRock(r, d);
         g.trigger('cut', r);
         g.event('cut', r);
-        if (g.model === 1 || (g.mod('focus') && g.focus >= 1)) {
-            const a = g.rocks.find((a) => a.hp && a.y < r.y && Math.abs(a.x - r.x) < 28);
-            if (a) {
+        const pierce = Number(g.model === 1) + Number(g.mod('focus') && g.focus >= 1);
+        if (pierce) {
+            const column = g.rocks.filter((a) => a.hp && a.y < r.y && Math.abs(a.x - r.x) < 28);
+            for (const a of column.slice(0, pierce)) {
                 g.event('arc', r, a);
                 g.breakRock(a, d);
             }

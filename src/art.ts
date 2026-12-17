@@ -214,6 +214,23 @@ function station(c: C, s: Save, t: number) {
     c.restore()
   }
   c.save()
+  // The lower docking arm gains a lit berth for each returning specialist.
+  if (s.crew.length) {
+    truss(c, 29, 37, 9)
+    for (const [n, id] of s.crew.entries()) {
+      const x = 39 + n * 17,
+        col = accents[id]
+      block(c, x, 43, 13, 14, '#486592')
+      rect(c, x + 2, 46, 9, 3, col)
+      glow(c, x + 6, 47, 10, col + '9a')
+      c.save()
+      c.translate(x + 6, 64 + 2 * Math.sin(t + n))
+      polygon(c, [0, -9, 6, 5, 0, 3, -6, 5], ice, black, 1)
+      polygon(c, [0, -7, 2, 2, -2, 2], col, black, 0.6)
+      line(c, 0, 5, 0, 9, col, 1.5)
+      c.restore()
+    }
+  }
   c.translate(68, 36 + Math.sin(t) * 1.5)
   c.rotate(-0.52)
   c.scale(0.56, 0.56)

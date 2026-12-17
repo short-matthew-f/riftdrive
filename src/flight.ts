@@ -2,6 +2,7 @@ import { startBattle, combatPulse, fight, damagePart, strike } from '../combat.j
 import { beginEscape, chase, boost } from '../escape.js'
 import { resetRig, updateRig, mirror, merged } from '../builds.js'
 import { clamp, random, maxHull, type Tape, type Launch, type Outcome } from './world.js'
+import { bounty, oreGoal } from './expedition.js'
 import { rooms } from './content.js'
 import { mine, row, fracture, type Rock } from './ore.js'
 export type Point = { x: number; y: number }
@@ -60,6 +61,27 @@ export class Flight {
   threat = 0
   boostTime = 0
   near = 0
+  bestChain = 0
+  decoys = 0
+  met = false
+  strain = 0
+  fissure: { x: number; radius: number; left: number } | null = null
+  quake = 3.5
+  get salvageGoal() {
+    return this.spec.mission === 'rift' ? 8 : 3
+  }
+  get contract() {
+    if (this.mode || !this.spec.stage || this.spec.mission) return
+    const goal = oreGoal(this.key)
+    if (!goal) return
+    const count =
+      goal.stat === 'cobalt'
+        ? this.cargo[1]
+        : goal.stat === 'machine'
+          ? this.counter.machine
+          : this.counter.survey
+    return { ...goal, count: count ?? 0 }
+  }
   lock: number | null = null
   pressure = 0
   cool = 0
@@ -97,7 +119,8 @@ export class Flight {
     this.hull = spec.hull
     this.allies = spec.drones
     this.armor = Number(this.module(1)) + Number(this.mod('armor')) + Number(spec.levels[5] >= 3)
-    if (spec.deep) this.armor = 0
+    if (spec.deep || spec.mission === 'rift') this.armor = 0
+    if (this.mod('decoy')) this.decoys = 2
     this.levels.gun = spec.levels[1]
     this.mode = { ore: 0, fight: 1, chase: 2, boss: 3, port: 4, echo: 4 }[rooms[this.key][1]]
     this.duration =
@@ -110,9 +133,10 @@ export class Flight {
               ? 42
               : 24
             : 180
+    if (spec.mission && !this.mode) this.duration = 32
     resetRig(this)
     if (!this.mode) {
-      this.speed = 38 + this.zone * 3.7 + (spec.deep ? 12 : 0)
+      this.speed = 38 + this.zone * 3.7 + (spec.danger ?? 0) * 9 + (spec.deep ? 12 : 0)
       if (this.zone === 0 && !spec.stage) this.invuln = 9
       for (let i = 0; i < 6; i++) row(this, 305 - 56 * i)
       this.wait = 0.9
@@ -123,7 +147,7 @@ export class Flight {
     return random(this.spec.seed + n * 1811)
   }
   get depth() {
-    return this.zone + this.spec.stage * 0.11 + (this.spec.deep ? 2 : 0)
+    return this.zone + (this.spec.danger ?? 0) * 1.45 + this.spec.stage * 0.11 + (this.spec.deep ? 2 : 0)
   }
   get ship() {
     return { x: this.x, y: this.y }
@@ -142,11 +166,16 @@ export class Flight {
       (this.build === 'lancer' ? 12 : 10) +
       (this.model === 0 ? 0 : 1) -
       (this.module(4) ? 2 : 0) -
-      (this.mod('boost') ? 2 : 0)
+      (this.mod('boost') ? 2 : 0) -
+      Number(this.spec.officer === 0) -
+      (this.mod('reserve') ? 2 : 0)
     )
   }
   get power() {
-    return (1 + this.spec.levels[1] + Number(this.lensTimer > 0)) * (this.burst > 0 ? 2 : 1)
+    return (
+      (1 + this.spec.levels[1] + (this.mod('lens') ? 2 : 0) + Number(this.lensTimer > 0)) *
+      (this.burst > 0 ? 2 : 1)
+    )
   }
   get beamDamage() {
     return this.power * (this.focus >= 1 ? 3 : 1)
@@ -195,7 +224,7 @@ export class Flight {
     if (!this.mode) this.trigger('ore', p)
   }
   repair(n: number) {
-    if (this.hull >= this.maxHull) return
+    if (this.spec.mission === 'rift' || this.hull >= this.maxHull) return
     this.hull = Math.min(this.maxHull, this.hull + n)
     this.event('repair', this.ship)
   }
@@ -225,7 +254,48 @@ export class Flight {
     this.docked = true
   }
   finishPart() {
+    if (this.cleared || this.docked) return
     this.cleared = true
+    if (this.mode === 1) {
+      this.met = this.protect ? this.ally.hp > 0 : this.key === 'rescue' ? this.saved >= 3 : this.kills >= 12
+      if (this.met) {
+        const pay = bounty(this.zone, this.key, this.spec.officer)
+        pay.forEach((v, i) => (this.cargo[i] += v))
+        this.reward = 'Contract paid • ' + pay[0] + ' Cu · ' + pay[1] + ' Co · ' + pay[2] + ' art.'
+      } else
+        this.reward =
+          (this.protect
+            ? 'Convoy lost'
+            : this.key === 'rescue'
+              ? this.saved + '/3 pilots saved'
+              : this.kills + '/12 kills') + ' • Bounty missed'
+    } else if (this.mode === 2) {
+      this.met = this.bestChain >= 5
+      if (this.met && this.spec.stage !== 6) {
+        this.cargo[2] += 5
+        this.reward = 'Best chain • ' + this.bestChain + ' · +5 artifacts'
+      }
+    } else if (!this.mode) {
+      this.met = this.spec.mission
+        ? (this.counter.machine ?? 0) >= this.salvageGoal
+        : (this.counter.survey ?? 0) >= 3
+      if (this.spec.mission)
+        this.reward = (this.counter.machine ?? 0) + '/' + this.salvageGoal + ' gears salvaged'
+      const job = this.contract
+      if (job) {
+        this.met = job.count >= job.need
+        if (this.met) this.cargo[job.index] += job.amount
+        this.reward =
+          job.name +
+          ' ' +
+          job.count +
+          '/' +
+          job.need +
+          (this.met
+            ? ' • +' + job.amount + ' ' + ['copper', 'cobalt', 'artifacts'][job.index]
+            : ' • Bonus missed')
+      }
+    }
   }
   drone(i: number) {
     const a = this.time * 1.52 + (6.283 * i) / this.drones
@@ -267,6 +337,7 @@ export class Flight {
       if (!a.hp || a === p || distance(a, p) > (this.mod('charge') ? 125 : 83)) continue
       if (this.mode) this.strike(a, 2 * this.power)
       else this.breakRock(a as Rock, 3 * this.power, true)
+      if (!a.hp && this.mod('unstable') && (this.mode || (a as Rock).k !== 4)) this.explode(a)
     }
   }
   trigger(k: Trigger, p: Point) {
@@ -274,14 +345,15 @@ export class Flight {
     const [, weapon, reactor] = this.spec.fit
     if (k === 'cut' || k === 'hit') {
       if ((weapon === 2 || this.mod('ricochet')) && n % 3 === 0) this.chain(p, 155)
-      if (weapon === 1 && k === 'cut' && n % 4 === 0) this.explode(p)
+      if (k === 'cut' && ((weapon === 1 && n % 4 === 0) || (this.mod('unstable') && n % 5 === 0)))
+        this.explode(p)
     }
     if (k === 'machine') {
       if (this.mod('hive') || reactor === 1) this.addDrone(p)
     }
     if (k === 'kill') {
       if (
-        (reactor === 2 && n % 3 === 0) ||
+        ((reactor === 2 || this.mod('mutiny')) && n % 3 === 0) ||
         (reactor === 1 && n % 6 === 0) ||
         (this.mod('salvage') && n % 4 === 0)
       )
@@ -290,6 +362,15 @@ export class Flight {
       if ((this.mod('fire') || weapon === 1) && n % 4 === 0) this.explode(p)
     }
     if (k === 'ore') {
+      if (this.mod('horizon') && n % 8 === 0) {
+        this.event('pulse', p)
+        for (const a of this.rocks)
+          if (a.hp && distance(a, p) < 130) {
+            this.event('arc', a, p)
+            a.x = (a.x + p.x) / 2
+            this.breakRock(a, this.power * 4, true)
+          }
+      }
       if (this.mod('hive') && n % 25 === 0) this.addDrone(p)
       if ((this.mod('living') && n % 35 === 0) || (this.module(5) && n % 50 === 0)) this.repair(1)
     }
@@ -357,6 +438,11 @@ export class Flight {
   escort() {
     if (!this.drones || this.droneTimer || this.mode === 2) return
     this.droneTimer = 0.65
+    if (this.mode && this.mod('mutiny'))
+      for (let i = 0; i < this.drones; i++) {
+        const a = this.drone(i)
+        this.shoot(a.x, a.y, 0, -590, false)
+      }
     const list = this.targets()
       .filter((a) => a.hp && a.y > (this.mode ? 0 : 98) && a.y < this.y)
       .sort((a, b) => b.y - a.y)
@@ -367,6 +453,20 @@ export class Flight {
       if (this.mode) this.strike(a, Math.ceil(this.power * 0.55))
       else this.breakRock(a as Rock, Math.ceil(this.power * 0.55))
       if ((this.module(0) || this.mod('scout')) && i < 2) this.cargo[0] += this.mod('scout') ? 2 : 1
+    }
+  }
+  // A fixed warning gives even the slowest hull time to move out of the fracture.
+  riftStorm(dt: number) {
+    const level = this.spec.danger ?? 1
+    if (this.fissure) {
+      if ((this.fissure.left -= dt) > 0) return
+      const { x, radius } = this.fissure
+      this.fissure = null
+      this.event('blast', { x, y: this.y })
+      if (Math.abs(this.x - x) < radius && !this.pulseTime) this.hurt()
+      this.quake = 4.2 - level * 0.6
+    } else if ((this.quake -= dt) <= 0) {
+      this.fissure = { x: this.x, left: 1.6 - level * 0.15, radius: 42 + level * 10 }
     }
   }
   tick() {
@@ -387,7 +487,7 @@ export class Flight {
       this[k] = Math.max(0, this[k] - dt)
     this.clock += dt
     this.time += dt
-    if (this.spec.deep) {
+    if (this.spec.deep || this.spec.mission === 'rift') {
       const wind = Math.sin(this.clock * 1.2) * dt * 76
       this.x = clamp(this.x + wind, 19, 381)
       this.tx = clamp(this.tx + wind, 19, 381)
@@ -401,6 +501,10 @@ export class Flight {
     this.x += clamp(this.tx - x, -speed, speed)
     this.y += clamp(this.ty - this.y, -speed, speed)
     const dx = Math.abs(x - this.x)
+    if (this.mod('overclock') && this.mode !== 2) {
+      this.strain = clamp(this.strain + dt * (dx > 1 || this.jam || !this.firing ? -1.4 : 0.25), 0, 1)
+      if (this.strain === 1) this.jam = 1.3
+    }
     if (this.precision) this.focus = clamp(this.focus + (dx > 1 ? -dt * 9 : dt * 0.67), 0, 1)
     if (this.spec.fit[2] === 3) {
       this.meter += dx / 500
@@ -408,6 +512,10 @@ export class Flight {
         this.burst = 1.45
         this.meter -= 1
       }
+    }
+    if (this.spec.mission === 'rift') {
+      this.riftStorm(dt)
+      if (this.docked) return
     }
     updateRig(this, dt, x)
     this.escort()
@@ -420,11 +528,18 @@ export class Flight {
     const report =
       this.reward ||
       (this.mode === 2
-        ? 'Best chain • ' + this.near
+        ? 'Best chain • ' + this.bestChain
         : this.mode === 0
           ? 'Survey locks • ' + (this.counter.survey || 0)
           : this.kills + ' ships down')
-    return { hull: this.hull, drones: this.allies, cargo: this.cargo.slice(), report, failed: this.docked }
+    return {
+      hull: this.hull,
+      drones: this.allies,
+      cargo: this.cargo.slice(),
+      report,
+      met: this.met,
+      failed: this.docked,
+    }
   }
 }
 // Only one steer command per fixed step. The same tape restores an interrupted flight.

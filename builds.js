@@ -79,7 +79,8 @@ export function mirror(g) {
   return g.build === 'echo' && Math.abs(g.x - 200) >= 30
 }
 export function collector(g, x, radius) {
-  if (mirror(g)) return Math.abs(400 - g.x - x) < radius
+  if (mirror(g))
+    return Math.abs(400 - g.x - x) < radius || g.rig.pods.slice(1).some((p) => Math.abs(p.x - x) < radius)
   return g.build === 'bastion' && perk(g, 1, 0) && g.rig.pods.some((p) => Math.abs(p.x - x) < radius)
 }
 export function guard(g) {
@@ -110,6 +111,13 @@ export function updateRig(g, dt, previous) {
       const twin = (r.pods[0] ??= { timer: r.twinDelay })
       twin.x = 400 - g.x
       twin.y = g.y
+      if (g.mod('fracture')) {
+        for (let i = 1; i <= 2; i++) {
+          const wing = (r.pods[i] ??= { timer: 0 })
+          wing.x = 200 + (i === 1 ? 1 : -1) * (202 - Math.abs(200 - g.x))
+          wing.y = g.y - 38
+        }
+      }
     } else r.pods.length = 0
   } else if (g.build === 'bastion') {
     if (Math.abs(g.x - r.anchor) > 10) {
@@ -117,11 +125,11 @@ export function updateRig(g, dt, previous) {
       r.charge = 0
     }
     if (r.pods.every((p) => Math.abs(p.x - g.x) > 38)) {
-      r.charge = Math.min(1, r.charge + dt / (perk(g, 2, 1) ? 0.4 : 0.85))
+      r.charge = Math.min(1, r.charge + (dt * (g.mod('fortress') ? 2 : 1)) / (perk(g, 2, 1) ? 0.4 : 0.85))
       if (r.charge >= 1) {
         if (r.pods.length && perk(g, 2, 1)) phase(g)
         r.pods.unshift({ x: g.x, y: 385, timer: 0, guard: 0 })
-        if (r.pods.length > (perk(g, 0, 0) ? 2 : 1)) r.pods.pop()
+        if (r.pods.length > (g.mod('fortress') ? 4 : perk(g, 0, 0) ? 2 : 1)) r.pods.pop()
         g.event('deploy', r.pods[0])
         r.charge = 0
       }
@@ -129,6 +137,15 @@ export function updateRig(g, dt, previous) {
     for (const p of r.pods) p.guard = Math.max(0, p.guard - dt)
   } else if (g.build === 'lancer') {
     r.beams = r.beams.filter((b) => (b.life -= dt) > 0)
+    if (r.trails) {
+      for (const b of r.trails)
+        if ((b.left -= dt) <= 0) {
+          rail(g, b.x, true)
+          b.left = 0.62
+          b.hits--
+        }
+      r.trails = r.trails.filter((b) => b.hits > 0)
+    }
     if (r.repeat && (r.repeat.left -= dt) <= 0) {
       rail(g, r.repeat.x, true)
       r.repeat = null
@@ -180,6 +197,7 @@ function rail(g, x, repeat) {
   r.beams.push({ x, width, life: 0.27 })
   g.event('rail', { x, y: g.y })
   if (!repeat) {
+    if (g.mod('railstorm')) (r.trails ??= []).push({ x, left: 0.28, hits: 2 })
     if (perk(g, 1, 0)) g.cool = Math.max(0, g.cool - 1.5)
     if (perk(g, 1, 1) && !r.lock) {
       g.invuln = Math.max(g.invuln, 0.6)
