@@ -56,7 +56,7 @@ export function spawn(g, group) {
   const step = g.wave++
   const pattern = (step + g.zone) % 4
   const kinds = group || patterns[pattern]
-  const shape = (step + g.zone + Math.floor(g.rand() * 3)) % 4
+  const shape = (step + g.zone + Math.floor(g.layout(600 + step)() * 3)) % 4
   const dir = step % 2 ? 1 : -1
   const power = 1 + 1.24 * g.depth + 0.058 * g.depth ** 2
   for (const [i, kind] of kinds.entries()) {
@@ -99,6 +99,7 @@ export function startBattle(g) {
   g.shots = []
   g.pickups = []
   g.wave = g.kills = 0
+  g.retreat = false
   g.protect = ['escort', 'siege'].includes(g.key)
   g.ally = { x: 200, y: 377, hp: 7 }
   g.saved = 0
@@ -205,7 +206,7 @@ export function strike(g, f, d) {
   g.killsTotal++
   if (f.ace) {
     g.bonus += 85
-    g.event('message', 'Ace down • +85 credits')
+    g.event('message', g.trial ? 'Ace down' : 'Ace down • +85 credits')
   }
   if (f.kind === 4) for (const a of g.foes) a.shield = 0
   if (f.stolen) g.loot(f.stolen - 1, f, 1)
@@ -399,21 +400,41 @@ export function fight(g, dt) {
     boss(g, dt)
     if (g.choice || g.docked || g.mode !== 3) return
   } else {
-    if (g.clock >= g.duration) {
+    // An early win starts a short mop-up. Defense jobs still last the full watch.
+    if (
+      !g.trial &&
+      !g.intro &&
+      !g.protect &&
+      !g.retreat &&
+      (g.key === 'rescue' ? g.saved >= 3 : g.kills >= 16)
+    ) {
+      g.retreat = true
+      g.duration = Math.min(g.duration, g.clock + 6)
+      g.event('message', 'Objective met • Reinforcements stopped')
+    }
+    if (g.clock >= g.duration || (g.retreat && !g.foes.length && !g.shots.some((s) => s.hostile))) {
       if (g.protect ? g.ally.hp : g.key === 'rescue' ? g.saved >= 3 : g.kills >= 16) {
         g.bonus += 130
         g.fragments += 2
-        g.reward = 'Objective met • +130 credits'
+        if (g.trial) g.trial.objectives++
+        g.reward = g.trial ? 'Objective met • +200 points' : 'Objective met • +130 credits'
         if (g.key === 'convoy') g.history.push(g.reward)
-      } else g.reward = 'Pocket cleared'
+      } else
+        g.reward =
+          (g.protect
+            ? 'Ally lost'
+            : g.key === 'rescue'
+              ? g.saved + '/3 pilots saved'
+              : g.kills + '/16 kills') + ' • Bonus missed'
       g.finishPart()
       return
     }
     if (!g.foes.length) g.emptyTime = (g.emptyTime || 0) + dt
     if (
-      g.foes.length
+      !g.retreat &&
+      (g.foes.length
         ? g.reinforce <= 0 && g.foes.length < 5
-        : g.emptyTime >= Math.max(0.45, 1.15 - 0.09 * g.depth)
+        : g.emptyTime >= Math.max(0.45, 1.15 - 0.09 * g.depth))
     )
       spawn(g)
     if (g.protect && g.key === 'escort') g.ally.x = 200 + Math.sin(g.clock * 0.7) * 112

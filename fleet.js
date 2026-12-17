@@ -8,7 +8,18 @@ const image = (path) => {
 const classic = image('ship.svg'),
   station = image('station.svg')
 export const carrier = image('carrier.svg')
-export const paints = ['#5efffa', '#ff994a', '#ed8aff', '#92ff7d']
+export const paints = [
+  '#5efffa',
+  '#ff994a',
+  '#ed8aff',
+  '#92ff7d',
+  '#ffd65a',
+  '#ff539d',
+  '#aab6ff',
+  '#ff583a',
+  '#18ffe7',
+  '#fff4ae',
+]
 export function polygon(c, points, fill, stroke, width = 1) {
   c.beginPath()
   for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1])
@@ -48,6 +59,15 @@ export function vessel(c, g, t) {
   const dark = '#0a122d'
   for (const d of [-1, 1]) {
     const h = 31 + Math.cos(34 * t) * 3 + (g.mode === 2 ? 10 : 0) + (g.boostTime ? 21 : 0)
+    if (g.paint >= 7) {
+      const second = ['#ffd65a', '#dd59ff', '#68f6ff'][g.paint - 7]
+      polygon(c, [d * 17, -5, d * 32, -16, d * 28, 2, d * 21, 16], second + '55', second, 1.2)
+      polygon(c, [d * 11, 10, d * 14, h + 8, d * 7, 11], second)
+      if (g.paint === 9) {
+        polygon(c, [d * 24, 2, d * 35, -5, d * 28, 21], col + '99', col)
+        glow(c, d * 25, 4, 13, '#ffbc4099')
+      }
+    }
     polygon(c, [d * 10 - 3, 12, d * 10, h, d * 10 + 3, 12], col)
     glow(c, d * 10, 17, 15, col)
   }

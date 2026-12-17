@@ -42,6 +42,20 @@ The Hangar offers the Excavator in sector 1, Wasp in 2, Atlas in 3, Hive in 4, R
 
 In **Saffron Rift**, cutting the power weakens the convoy and seals the doors. Taking amethyst leaves the main exit open. A scanner finds a bypass, while a winch earns 120 credits. Disable the engines for a quieter escape or take 180 credits of freight and draw pursuit. Aim at gold during the breakout. If the carrier is following, wait for its sight to lock and then dodge. A tug can rescue you from a sealed door for up to 200 credits.
 
+### Shortcuts
+
+Steer into a gold survey lane and hold it for about half a second. The survey breaks the column above you. In the campaign it also pays 35 credits and saves up to two seconds. In combat, meet a kill quota or save all three pilots to start extraction early. Keep protecting escorts until the end.
+
+## Trials
+
+Open **Helix Dock → Trials** or use the pause menu. Each sector you reach unlocks a repeatable 90-second course with 30 seconds each of mining, combat and escape. Pick an Excavator, Reaper or Wasp loaner. Every attempt uses the same layout and fixed equipment for that course. Your campaign stays parked and you can leave at any time.
+
+Finish for bronze, reach 1,400 points for silver or earn 2,000 points and complete four surveys for gold. Surveys pay 100 points, ore 3, kills 12, clean passes 25 and combat objectives 200. Each hull point left at the finish pays another 25. Your best score and highest medal are tracked separately on this device.
+
+Your best medal on each course contributes one to three stars. Earn new engine colors at 1, 4, 8, 15, 22 and 30 stars. The newest color is fitted immediately. Switch colors in the Hangar.
+
+**Daily** is available from the start. The course, special rule and personal best reset at midnight UTC. Daily medals are separate from the 30 course stars.
+
 ## Helix Dock
 
 **Spend raw ore before refining.** Launching converts all remaining cargo to credits and closes your streak. Copper is worth 1 credit, cobalt 3, amethyst 6 and relics 12 before bonuses. The first 14-credit beam upgrade doubles mining damage.

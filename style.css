@@ -945,3 +945,84 @@ dialog {
   font: 700 7cqw Barlow;
   color: var(--aqua);
 }
+#trials {
+  min-height: 9.8cqw;
+  min-width: 22cqw;
+  font-size: 4cqw;
+  gap: 1cqw;
+  border-color: #d4ad62;
+  color: #ffda87;
+  background: linear-gradient(#443343, #231f34);
+}
+#trials:before {
+  content: '★';
+  font: 4cqw sans-serif;
+}
+.inTrial #dock svg,
+.inTrial .credit {
+  display: none;
+}
+.inTrial #value {
+  color: var(--gold);
+}
+#map:disabled {
+  opacity: 0.4;
+}
+#info .fine {
+  color: #a5c3e4;
+  font-size: 3.2cqw;
+}
+.course,
+.loans {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.4cqw;
+}
+.course button {
+  width: 13cqw;
+  font-size: 7cqw;
+}
+.course button:disabled {
+  opacity: 0.35;
+}
+.course b {
+  font: 700 5.8cqw Barlow;
+  text-transform: uppercase;
+}
+.course small {
+  color: #ffdc91;
+  letter-spacing: 0.05em;
+  font-size: 3.2cqw;
+}
+#info .legs {
+  color: var(--aqua);
+  margin: 2cqw auto;
+  font: 700 4cqw Barlow;
+  text-transform: uppercase;
+}
+.loans button {
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  padding: 1cqw 0 2cqw;
+  gap: 0;
+  font: 700 4cqw Barlow;
+  background: linear-gradient(#152c4c, #11213f);
+}
+.loans button[aria-pressed='true'] {
+  border-color: #51e3d5;
+  color: var(--aqua);
+  background: radial-gradient(#225b75, #102a46);
+  box-shadow: inset 0 0 0 1px #51e3d5;
+}
+.loans canvas {
+  display: block;
+  width: 24cqw;
+  height: 18cqw;
+}
+#info .kitNote {
+  font-size: 3.35cqw;
+  margin-top: 2cqw;
+  color: #cae6ff;
+}

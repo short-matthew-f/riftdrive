@@ -1,3 +1,6 @@
+import { newTrial, kits, challenge, daily, briefing, score, medals, finishTrial } from './trials.js'
+import { vessel } from './fleet.js'
+import { routes } from './campaign.js'
 import { Flight, STEP, pad, modes } from './game.js'
 import { chart, milestones } from './progress.js'
 import { ships, parts } from './base.js'
@@ -19,7 +22,150 @@ let muted = saved?.muted ?? false,
   notice = 0,
   audio,
   lastTone = 0
-const g = new Flight(event, Math.random, saved?.game)
+const campaign = new Flight(event, Math.random, saved?.game)
+let g = saved?.trial ? new Flight(event, Math.random, saved.trial) : campaign
+function trials(spec = challenge(campaign.zone), kit = 0) {
+  const current = g.trial
+  const available = Math.min(10, campaign.sector)
+  const actions = [
+    ['Launch ' + ships[kits[kit][0]][0], () => begin(spec, kit)],
+    [
+      spec.day ? 'Sector trials' : 'Daily challenge',
+      () => trials(spec.day ? challenge(campaign.zone) : daily(), kit),
+    ],
+    [current ? 'Return to campaign' : 'Back', current ? returnCampaign : leaveMenu],
+  ]
+  modal(
+    spec.day
+      ? 'Daily • ' + new Date(spec.day * 86400000).toISOString().slice(0, 10)
+      : 'Sector ' + pad(spec.zone + 1) + ' / ' + pad(available),
+    'Rift trials',
+    briefing(campaign, spec, kit),
+    actions,
+  )
+  $('info').insertAdjacentHTML(
+    'afterbegin',
+    '<p class="fine">90 seconds • Loaner ships • Campaign paused</p>',
+  )
+  const cycle = (delta) => trials(challenge((spec.zone + available + delta) % available), kit)
+  for (const [i, id] of ['prevCourse', 'nextCourse'].entries()) {
+    $(id).disabled = !!spec.day || available === 1
+    $(id).onclick = () => cycle(i ? 1 : -1)
+  }
+  for (const el of $('info').querySelectorAll('[data-kit]')) {
+    const n = +el.dataset.kit
+    const c = el.querySelector('canvas').getContext('2d')
+    c.translate(74, 46)
+    c.scale(1.5, 1.5)
+    vessel(c, { model: kits[n][0], equipment: [], paint: 0, mode: 0 }, 0)
+    el.onclick = () => {
+      tone(388, 840)
+      trials(spec, n)
+    }
+  }
+}
+function leaveMenu() {
+  if (g.docked) return
+  if (g.cleared) return complete()
+  resume()
+}
+function prepareScreen() {
+  hold = 0
+  acc = 0
+  notice = 0
+  pendingLoot = lootClock = 0
+  $('map').disabled = !!g.trial
+  set('dockLabel', g.trial ? 'Trial' : 'Dock')
+  set('priceLabel', g.trial ? 'Score' : 'Value')
+  set('cargoLabel', g.trial ? 'Surveys' : 'Cargo')
+  $('flight').classList.toggle('inTrial', !!g.trial)
+  $('station').hidden = true
+  $('flight').hidden = false
+  $('pause').innerHTML = pauseIcon
+  $('pause').ariaLabel = 'Pause'
+  $('prompt').hidden = g.started
+  for (const id of ['toast', 'yield', 'banner']) $(id).hidden = true
+  art.fx('phase')
+  hud()
+  resize()
+}
+function begin(spec, kit) {
+  const { zone, day } = spec
+  g = newTrial(challenge(zone, day), kit, event)
+  prepareScreen()
+  signal([330, 490, 660])
+  banner(g.current[2], g.name + ' • 30s per leg', 'Hold the gold lane for 100 points. Each ore adds 3.')
+  hold = 2.6
+  resume()
+  save()
+}
+function returnCampaign() {
+  g = campaign
+  prepareScreen()
+  if (g.docked) dockScreen()
+  else if (g.cleared) complete()
+  else resume()
+  save()
+}
+function trialPause() {
+  const t = g.trial
+  modal(
+    g.name + ' / ' + ships[g.model][0],
+    'Trial paused',
+    '<p>' +
+      goal() +
+      '</p><p>Each ore earns 3 points, surveys 100, kills 12 and combat objectives 200. Clean passes earn ' +
+      (t.rule === 1 ? 50 : 25) +
+      ' each. Each remaining hull point earns 25.</p><p>Leaving ends this attempt. Your campaign is safe.</p>',
+    [
+      ['Resume', resume],
+      ['Restart trial', () => begin(t, t.kit)],
+      ['Return to campaign', returnCampaign],
+    ],
+  )
+}
+function trialResult() {
+  const t = g.trial
+  const r = finishTrial(campaign, g)
+  const title = g.cleared ? medals[r.stars] + ' • ' + r.points : 'Trial lost'
+  const line = g.cleared
+    ? r.best
+      ? 'Personal best!'
+      : 'Finished'
+    : (g.pressure >= 1 ? 'Caught by the wave' : 'Hull breached') + ' • ' + r.points + ' points'
+  modal(
+    (t.day ? 'Daily' : 'Trial') + ' / ' + g.name,
+    title,
+    '<div class="results"><span><b>' +
+      g.mined +
+      '</b>Ore</span><span><b>' +
+      t.marks +
+      '</b>Surveys</span><span><b>' +
+      g.killsTotal +
+      '</b>Kills</span><span><b>' +
+      t.passes +
+      '</b>Passes</span></div><p>' +
+      line +
+      (r.previous ? ' • Previous best ' + r.previous : '') +
+      '</p><p class="prize">' +
+      (r.paint
+        ? 'New engine color fitted at Helix'
+        : !g.cleared
+          ? 'Finish all three legs for bronze'
+          : r.stars === 3
+            ? 'Gold secured'
+            : r.stars === 2 && t.marks < 4
+              ? 'Gold needs 2,000 points and four surveys'
+              : (r.stars === 2 ? 2000 : 1400) - r.points + ' more points for ' + medals[r.stars + 1]) +
+      '</p>',
+    [
+      ['Retry same course', () => begin(t, t.kit)],
+      ['Change ship or course', () => trials(t, t.kit)],
+      ['Return to campaign', returnCampaign],
+    ],
+  )
+}
+
 const keys = new Set()
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 let hold = 0,
@@ -43,7 +189,7 @@ function signal(notes) {
   notes.forEach((f, i) => tone(f, f * 1.03, 0.33, 0.056, 'triangle', 0.078 * i))
 }
 function feedback(ms = 9) {
-  if (!muted && !reduced.matches) navigator.vibrate?.(ms)
+  if (!muted && !reduced.matches && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(ms)
 }
 
 const ability = [
@@ -60,7 +206,10 @@ function save() {
   if (switching) return
   try {
     if ((JSON.parse(localStorage.getItem(key))?.epoch || 0) !== epoch) return
-    localStorage.setItem(key, JSON.stringify({ muted, game: g, backup: saved?.backup, epoch }))
+    localStorage.setItem(
+      key,
+      JSON.stringify({ muted, game: campaign, trial: g.trial ? g : null, backup: saved?.backup, epoch }),
+    )
   } catch {}
 }
 window.addEventListener('storage', (e) => {
@@ -147,13 +296,25 @@ function settings() {
   )
 }
 function atlas() {
+  if (g.trial) return
   modal('Current sector ' + pad(g.sector) + ' / ' + g.name, 'Sector chart', chart(g, g.zone), [
     [g.docked ? 'Back to Helix' : g.started ? 'Resume' : 'Back to ship', resume],
+    ['Rift trials', () => trials()],
     ['Manage save', settings],
   ])
   $('info').onclick = (e) => {
     const zone = e.target.closest('[data-zone]')?.dataset.zone
     if (zone !== undefined) {
+      const trialButton = $('options').children[1]
+      trialButton.disabled = +zone >= Math.min(10, g.sector)
+      if (trialButton.disabled) trialButton.textContent = 'Trial opens in sector ' + pad(+zone + 1)
+      else {
+        trialButton.textContent = 'Trial • ' + routes[+zone][0]
+        trialButton.onclick = () => {
+          dialog.close()
+          trials(challenge(+zone))
+        }
+      }
       tone(490, 770)
       $('info').innerHTML = chart(g, +zone)
     }
@@ -281,11 +442,20 @@ function event(type, p, k, count = 1) {
       save()
       break
     case 'dock':
+      if (g.trial) {
+        trialResult()
+        return
+      }
       playing = false
       if (g.wrecked) tone(240, 35, 0.8, 0.065, 'sawtooth')
       dockScreen()
       break
     case 'clear':
+      if (g.trial) {
+        signal([494, 659, 988])
+        trialResult()
+        return
+      }
       chime()
       complete()
       break
@@ -325,6 +495,11 @@ let oldHull = '',
   phaseText = '',
   oldRoute = ''
 function goal() {
+  if (!g.choice && g.mode === 0 && g.mark)
+    return 'Hold the gold lane • ' + (g.trial ? '+100 points' : '+35 credits and a shortcut')
+  if (g.trial && g.mode === 0) return 'Mine ore • Follow the gold survey targets'
+  if (g.trial && g.mode === 2 && g.clock < 3) return 'Chain clean passes • Boost through danger'
+  if (g.choice === 'convoy' && g.reward) return g.reward + ' • Pick a target'
   if (training()) {
     if (g.credits + g.value >= 14) return 'Beam upgrade ready • Tap Dock to double damage'
     if (!g.mined) return 'Line up with a crystal • Earn 14 credits for a stronger beam'
@@ -345,6 +520,7 @@ function goal() {
         ? 'Winch fitted • Extra freight'
         : 'Scanner fitted • Service tunnel revealed'
       : 'Steer under a target to commit'
+  if (g.mode === 1 && g.retreat) return 'Objective met • Dodge the last shots to collect'
   if (g.mode === 1 && g.foes.some((f) => f.ace && f.y > 0))
     return 'Gold crown • Dodge the spread and take down the ace'
   if (g.mode === 3)
@@ -356,7 +532,10 @@ function goal() {
     if (g.hunted && g.key !== 'pursuit') return 'Carrier in pursuit • Dodge its sight while escaping'
     return escapeHelp[g.key]
   }
+  if (g.key === 'rescue' && g.saved >= 3)
+    return 'Rescue complete • ' + g.saved + ' saved • Survive to collect'
   if (g.key === 'rescue') return 'Save 3 pilots • ' + g.saved + ' recovered • Fly into green pods'
+  if (g.protect && !g.ally.hp) return 'Ally lost • Survive to keep your cargo'
   if (g.protect) return 'Ally hull ' + g.ally.hp + ' / 7 • Shoot incoming fire'
   if (g.mode === 1)
     return g.kills >= 16
@@ -382,8 +561,9 @@ function hud() {
     signal([523, 659, 784])
     pop($('dock'))
   }
-  if (g.value !== lastValue) {
-    lastValue = g.value
+  const value = g.trial ? score(g) : g.value
+  if (value !== lastValue) {
+    lastValue = value
     set('value', concise(lastValue))
   }
   const ready = g.cool <= 0 && !g.choice
@@ -396,14 +576,14 @@ function hud() {
 
   set(
     'sector',
-    'Sector ' +
+    (g.trial ? 'Trial ' : 'Sector ') +
       pad(g.sector) +
       '   /   ' +
-      (g.intro ? 'Arrival' : pad(g.index + 1) + ' of ' + pad(Math.max(8, g.route.length))),
+      (g.intro ? 'Arrival' : pad(g.index + 1) + ' of ' + pad(g.trial ? 3 : Math.max(8, g.route.length))),
   )
   set('location', g.name)
   set('goal', goal())
-  set('cargo', g.count)
+  set('cargo', g.trial ? g.trial.marks + (g.trial.marks >= 4 ? ' ✓' : ' / 4') : g.count)
 
   const headline = g.choice
     ? { salvage: 'Mine the boss', convoy: 'Convoy raid', junction: 'Route split', exit: 'Breakout' }[
@@ -429,7 +609,7 @@ function hud() {
   }
   if (oldRoute !== g.route.join()) {
     oldRoute = g.route.join()
-    $('progress').innerHTML = '<i></i>'.repeat(Math.max(8, g.route.length))
+    $('progress').innerHTML = '<i></i>'.repeat(g.trial ? 3 : Math.max(8, g.route.length))
   }
   for (const [i, bar] of Array.from($('progress').children).entries())
     bar.style.setProperty('--p', i < g.index ? 1 : i === g.index ? g.progress : 0)
@@ -508,6 +688,7 @@ function resume() {
 }
 function pause() {
   if (g.docked || g.cleared || dialog.open) return
+  if (g.trial) return trialPause()
   const current = g.choice ? 'Route decision' : g.mode === 3 ? g.flagship : g.current[2]
   modal(
     'Sector ' + pad(g.sector) + ' / ' + current,
@@ -529,6 +710,7 @@ function pause() {
       [g.started ? 'Resume' : 'Back to ship', resume],
       ['Dock at Helix', () => g.dock()],
       ['Flight guide', () => guide(0)],
+      ['Rift trials', () => trials()],
       ['Manage save', settings],
     ],
   )
@@ -538,7 +720,7 @@ const manual = [
     'Mining',
     'Linked veins shatter together. Striped braces release whole slabs. Red cores explode, destroying nearby fossils, relics and machinery. Green pods repair hull.',
     'Spiral fossils pay every five finds. Gold keys open caches. Purple geodes contain ore and rare equipment. Collect gears for the research lab.',
-    'Drill a path with Pulse. Let go of the seam to cool your beam.',
+    'Hold your ship in a gold survey lane to clear that column, earn credits and shorten the mine. Pulse and drones cannot survey for you.',
   ],
   [
     'Combat',
@@ -556,7 +738,7 @@ const manual = [
     'Helix Dock',
     'Queue recipes before refining ore. Armor blocks a hit, repair bots patch two hull below half and shields give five seconds of cover. Plasma lenses boost both weapons for 90 seconds.',
     'Jobs run during flight. Drones are permanent. Salvage up to five levels of each machine at bosses. Fit relics in Equipment. Sector 10 adds a third slot.',
-    'Docking repairs your ship. Launch refines all remaining ore. A wreck resets your streak but keeps your position.',
+    'Docking repairs your ship. Launch refines remaining ore. A wreck resets your streak but keeps your position. Trials use loaner ships and pause the campaign.',
   ],
   [
     'Controls',
@@ -635,6 +817,7 @@ function complete() {
       '</p><p>Dock to spend cargo or continue to keep your streak.</p>',
     [
       ['Dock at Helix', () => g.dock()],
+      ['Replay • 90-second trial', () => trials()],
       [
         'Continue to sector ' + pad(g.sector + 1),
         () => {
@@ -671,7 +854,7 @@ function dockScreen() {
     '<svg viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.6" fill="none"><path d="M7 8a5 5 0 1 1 7 4q-2 1-2 4M12 19v3"/></svg>'
   dock.open(
     g.wrecked
-      ? 'Recovered • ' + Math.round(100 * g.retention) + '% ore kept • Hull restored'
+      ? (g.cause || 'Recovered') + ' • ' + (g.loss || 0) + ' ore lost • Hull restored'
       : 'Hull restored • Sector ' + pad(g.sector) + ' saved',
   )
 }
@@ -693,7 +876,8 @@ $('launch').onclick = () => {
   save()
 }
 $('pause').onclick = () => (g.docked ? guide() : pause())
-$('dock').onclick = () => g.dock()
+$('trials').onclick = () => trials()
+$('dock').onclick = () => (g.trial ? trialPause() : g.dock())
 function start() {
   if (g.docked || g.cleared || dialog.open) return
   if (!playing) {
@@ -728,7 +912,8 @@ $('pulse').onpointerdown = (e) => {
 }
 dialog.oncancel = (e) => {
   e.preventDefault()
-  if (g.cleared || (g.zone === 4 && g.started && !g.toolChosen && !g.docked)) return
+  if (g.cleared || (g.trial && g.docked) || (g.zone === 4 && g.started && !g.toolChosen && !g.docked))
+    return
   dialog.close()
   if (!g.docked) resume()
 }
@@ -869,7 +1054,7 @@ function frame(now) {
     }
     hud()
   }
-  if (g.docked && now - lastDraw > 48) {
+  if (g.docked && !g.trial && now - lastDraw > 48) {
     dock.redraw(now / 1000)
     lastDraw = now
   }
@@ -880,7 +1065,11 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 volume()
-if (g.docked) dockScreen()
+if (g.trial) {
+  prepareScreen()
+  if (g.cleared || g.docked) trialResult()
+  else trialPause()
+} else if (g.docked) dockScreen()
 else if (g.cleared) complete()
 else if (g.started) {
   $('prompt').hidden = true

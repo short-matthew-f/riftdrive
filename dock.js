@@ -1,3 +1,4 @@
+import { paintCount } from './trials.js'
 import { suggestion } from './progress.js'
 import { materials, tech, categories, cost, pad } from './game.js'
 import {
@@ -288,7 +289,7 @@ export function stationUI(g, save, sound) {
         '<i style="background:' + paints[g.paint] + '"></i>SWAP',
         true,
         () => {
-          g.paint = (g.paint + 1) % 4
+          g.paint = (g.paint + 1) % paintCount(g)
         },
       ),
     ])
@@ -439,7 +440,7 @@ export function stationUI(g, save, sound) {
         'Trade before refining • ' + g.delivered + ' filled',
         'Sector ' + pad(g.sector) + ' • ' + g.name,
       ][section] ||
-      'Hull restored • Your route is saved'
+      'Hull restored • Refinery ×' + g.mult.toFixed(2)
     $('ore').innerHTML = materials
       .map(
         ([name, , col], i) =>
@@ -454,7 +455,8 @@ export function stationUI(g, save, sound) {
       .join('')
     $('baseTitle').textContent = section === -1 ? 'Helix Dock' : home[section]
     $('home').hidden = section === -1
-    $('zone').hidden = section !== -1
+    $('zone').hidden = true
+    $('trials').hidden = section !== -1
     $('zone').textContent = 'Refinery  ×' + g.mult.toFixed(2)
     menu.replaceChildren()
     ;[overview, systems, production, hangar, equipment, exchange, navigation][section + 1]()

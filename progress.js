@@ -51,7 +51,11 @@ export function chart(g, zone) {
           '</i><span>' +
           name +
           '<small>' +
-          (lap ? 'Boss • ' + routes[i][1] : milestones[i]) +
+          (g.records?.[i]
+            ? '★'.repeat(g.records[i].stars) + ' • ' + g.records[i].points
+            : lap
+              ? 'Boss • ' + routes[i][1]
+              : milestones[i]) +
           '</small></span>' +
           (i < g.zone || (i === g.zone && g.cleared) ? '✓' : i === g.zone ? '◆' : '') +
           '</button>',
@@ -88,6 +92,12 @@ export function suggestion(g) {
     return { section: 3, tab: Math.floor(id / 4), row: id % 4, title: 'Fit a recovered relic' }
   }
   if (g.bay && canMake(g, 3)) return { section: 1, row: 3, title: 'Build a permanent drone' }
+  // Keep the next few upgrades useful for the encounter the pilot is returning to.
+  if (g.mode === 1 || g.mode === 3 || g.mode === 2) {
+    const i = g.mode === 2 ? 6 : g.mode === 3 && g.bossStage ? 0 : 4
+    const target = i === 6 ? 3 : Math.min(10, Math.max(3, g.sector + 1))
+    if (g.levels[tech[i][0]] < target && upgrade(i)) return upgrade(i)
+  }
   const id = ships.findLastIndex((s, i) => s[2] <= g.sector && !g.fleet.includes(i) && funds >= s[3])
   if (id > 0) {
     const s = ships[id]

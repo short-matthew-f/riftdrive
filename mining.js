@@ -5,7 +5,7 @@ const intro = ['.00.1.0', '1.0200.', '0.100.1', '.0.4010', '210..02', '0.011.0']
 // A slab is four successive rows. A support releases its own slab only.
 const health = [2, 4, 6, 8, 1, 1, 10, 3, 4, 5, 15, 3, 6]
 export function row(g, y, opening) {
-  const rand = g.rand,
+  const rand = g.layout(g.rows + 1),
     rich = g.levels.scanner
   const row = g.rows++,
     layer = row % 4,
@@ -138,11 +138,51 @@ export function breakRock(g, r, d, blast = false) {
       g.fossils++
       if (g.fossils % 5 === 0) {
         g.credits += 175
-        g.event('message', 'Fossil complete • +175 credits')
+        g.event('message', g.trial ? 'Fossil complete' : 'Fossil complete • +175 credits')
       } else g.event('message', 'Fossil • ' + (g.fossils % 5) + ' / 5')
     }
     g.loot(3, r)
   } else g.event('blast', r)
+}
+// A fault survey is completed by steering, so drones and Pulse cannot solve it.
+function survey(g, dt, left) {
+  if (g.intro || left < 1) {
+    g.mark = null
+    return
+  }
+  if (!g.mark) {
+    g.markWait = (g.markWait ?? 2) - dt
+    if (g.markWait > 0 || left < 4) return
+    const lanes = [32, 88, 144, 200, 256, 312, 368].filter(
+      (x) => x !== g.lastMark && (g.trial || Math.abs(x - g.x) > 60),
+    )
+    const x = lanes[Math.floor(g.layout(300 + (g.surveys || 0))() * lanes.length)]
+    g.surveys = (g.surveys || 0) + 1
+    g.mark = { x, left: 4.5, charge: 0 }
+    g.lastMark = x
+  }
+  const m = g.mark
+  m.left -= dt
+  if (m.left <= 0) {
+    g.mark = null
+    g.markWait = 1.6
+    return
+  }
+  m.charge = Math.abs(g.x - m.x) < 27 ? m.charge + dt : 0
+  if (m.charge < 0.58) return
+  g.mark = null
+  g.markWait = 2.5
+  g.marks = (g.marks || 0) + 1
+  const p = { x: m.x, y: 92 }
+  g.event('blast', p)
+  for (const a of g.rocks)
+    if (a.hp && Math.abs(a.x - m.x) < 28 && a.y < g.y && a.y > 0) g.breakRock(a, a.hp)
+  if (g.trial) g.trial.marks++
+  else {
+    g.bonus += 35
+    g.clock += Math.min(2, Math.max(0, left - 1))
+  }
+  g.event('message', g.trial ? 'Survey • +100 points' : 'Survey • +35 credits • Shortcut')
 }
 export function mine(g, dt) {
   const left = g.duration - g.clock
@@ -150,11 +190,12 @@ export function mine(g, dt) {
     g.finishPart()
     return
   }
+  survey(g, dt, left)
   g.wait -= dt
   const drift = g.key === 'tides' || (g.zone === 3 && g.key === 'ruins')
   g.hot = g.key === 'slag' || g.key === 'magma'
   g.dark = g.key === 'mist' && g.pulseTime === 0 && g.reveal <= 0
-  if (g.key === 'void') g.pull(dt, 75)
+  if (g.key === 'void') g.pull(dt, g.trial ? 48 : 75)
   for (const r of g.rocks) {
     if (drift) {
       r.origin ??= r.x
@@ -168,7 +209,7 @@ export function mine(g, dt) {
       if (distance(g.ship, r) < 103 && g.hurt()) return
     }
   }
-  if (g.wait <= 0 && left > 520 / g.speed) {
+  if (g.wait <= 0 && left > (g.trial ? 90 : 370) / g.speed) {
     row(g, -30, -1)
     g.wait += 56 / g.speed
   }
@@ -216,7 +257,7 @@ export function mine(g, dt) {
   }
   g.rocks = g.rocks.filter((r) => r.hp && r.y < 573)
   if (!g.rocks.length) {
-    if (left <= 520 / g.speed) g.finishPart()
+    if (!g.trial && left <= 520 / g.speed) g.finishPart()
     else g.wait = 0
   }
 }

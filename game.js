@@ -43,6 +43,7 @@ export class Flight {
     this.version = 2
     if (data?.version === 2) {
       Object.assign(this, data)
+      if (this.trial) this.seedTrial(this.trial.random)
       return
     }
     if (data) {
@@ -97,6 +98,17 @@ export class Flight {
     }
     this.startSector()
   }
+  seedTrial(seed) {
+    const t = this.trial
+    t.random = seed
+    this.rand = () => (t.random = (t.random * 16807) % 2147483647) / 2147483647
+  }
+  // Gameplay rolls such as drops must not change a later trial layout.
+  layout(seed) {
+    if (!this.trial) return this.rand
+    let state = (this.trial.seed + seed * 13691) % 2147483647
+    return () => (state = (state * 16807) % 2147483647) / 2147483647
+  }
   get slots() {
     return this.sector >= 10 ? 3 : 2
   }
@@ -113,7 +125,17 @@ export class Flight {
     return Math.min(30, this.sector - 1)
   }
   get detours() {
-    return contracts[this.zone]
+    const base = contracts[this.zone]
+    const orbit = Math.floor((this.sector - 1) / 10)
+    if (!base || !orbit) return base
+    const pools = [
+      ['escort', 'rescue', 'swarm', 'ambush', 'siege'],
+      ['geode', 'ruins', 'mist', 'frost', 'tides', 'vault', 'circuit', 'magma'],
+    ]
+    return pools.map((pool, i) => {
+      const offers = pool.filter((k) => k !== base[i] && !this.route.includes(k))
+      return offers[(orbit - 1 + this.zone) % offers.length]
+    })
   }
   get seam() {
     return this.zone % 5
@@ -131,9 +153,11 @@ export class Flight {
     return { x: this.x, y: this.y }
   }
   get maxHull() {
+    if (this.trial?.rule === 2) return 4
     return 5 + this.levels.hull + (this.model === 3 ? 3 : 0) + Math.floor(this.mastery[this.model] / 2)
   }
   get reload() {
+    if (this.trial?.rule === 0) return 4.4
     return 10 - this.levels.phase * 0.6 + (this.model === 0 ? 0 : 0.8) + (this.power === 2 ? -1.1 : 0)
   }
   get retention() {
@@ -161,20 +185,22 @@ export class Flight {
   }
   get beamDamage() {
     return (
-      1 +
-      this.levels.laser +
-      Number(this.lensTimer > 0) +
-      (this.power === 1 ? 2 : 0) +
-      Math.ceil(this.mastery[this.model] / 2)
+      (this.trial?.rule === 2 ? 2 : 1) *
+      (1 +
+        this.levels.laser +
+        Number(this.lensTimer > 0) +
+        (this.power === 1 ? 2 : 0) +
+        Math.ceil(this.mastery[this.model] / 2))
     )
   }
   get gunDamage() {
     return (
-      1 +
-      this.levels.gun +
-      Number(this.lensTimer > 0) +
-      (this.power === 3 ? 2 : 0) +
-      Math.ceil(this.mastery[this.model] / 2)
+      (this.trial?.rule === 2 ? 2 : 1) *
+      (1 +
+        this.levels.gun +
+        Number(this.lensTimer > 0) +
+        (this.power === 3 ? 2 : 0) +
+        Math.ceil(this.mastery[this.model] / 2))
     )
   }
   get drones() {
@@ -213,7 +239,14 @@ export class Flight {
     this.key = key
     const [mode, duration] = this.current
     this.mode = mode
-    this.duration = duration
+    this.duration = this.trial ? 30 : duration
+    if (this.trial) this.seedTrial(this.trial.seed + this.index * 271)
+    this.marks = 0
+    this.surveys = 0
+    this.markWait = key === 'harvest' ? 10 : 2
+    this.lastMark = -1
+    this.mark = null
+    this.legOre = this.mined
     this.clock = 0
     this.choice = null
     this.x = this.tx = 200
@@ -229,7 +262,7 @@ export class Flight {
     this.parts = []
     this.lasers = []
     this.pickups = []
-    this.invuln = this.sector === 1 && key === 'harvest' ? 12 : 1.6
+    this.invuln = !this.trial && this.sector === 1 && key === 'harvest' ? 12 : 1.6
     this.pressure = this.heat = this.jam = this.slow = this.reveal = this.boostTime = 0
     this.dark = this.hot = this.protect = false
     this.firing = this.cool = this.wait = this.pulseTime = this.rows = this.keys = 0
@@ -237,13 +270,27 @@ export class Flight {
     if (mode === 0) {
       this.speed = 40 + Math.min(37, this.depth * 3.1)
       for (let row = 0; row < 6; row++)
-        this.row(308 - row * 56, this.sector === 1 && key === 'harvest' && !this.index ? row : -1)
+        this.row(
+          308 - row * 56,
+          !this.trial && this.sector === 1 && key === 'harvest' && !this.index ? row : -1,
+        )
       this.wait = 1 / this.speed
     } else if (mode === 2) beginEscape(this)
     else startBattle(this)
     this.event('phase')
   }
   finishPart() {
+    if (this.mode === 0 && !this.intro) {
+      const extra =
+        this.key === 'vault'
+          ? Math.floor(this.keys / 3) + ' vaults'
+          : (this.marks || 0) + ' survey' + (this.marks === 1 ? '' : 's')
+      this.reward = '+' + (this.mined - (this.legOre ?? 0)) + ' ore • ' + extra
+    }
+    if (this.trial) {
+      this.advance()
+      return
+    }
     if (this.intro) {
       this.intro = false
       this.history = []
@@ -506,6 +553,7 @@ export class Flight {
       return
     }
     this.clock += dt
+    if (this.trial?.rule === 1) this.pull(dt, 55)
     production(this, dt)
     this.companions(dt)
     if (this.mode === 0) mine(this, dt)
@@ -524,7 +572,13 @@ export class Flight {
     this.next()
     this.docked = true
     this.wrecked = wrecked
+    if (this.trial) {
+      this.event('dock')
+      return
+    }
     if (wrecked) {
+      this.loss = this.count - this.cargo.reduce((s, n) => s + Math.ceil(n * this.retention), 0)
+      this.cause = this.pressure >= 1 ? 'Shockwave caught you' : 'Hull breached'
       this.cargo = this.cargo.map((n) => Math.ceil(n * this.retention))
       this.streak = 0
       this.pressure = 0

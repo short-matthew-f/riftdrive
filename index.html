@@ -77,7 +77,7 @@
         <div id="telemetry">
           <div><small>Hull</small><span id="hull"></span></div>
           <div>
-            <small>Cargo</small>
+            <small id="cargoLabel">Cargo</small>
             <div>
               <svg viewBox="0 0 24 24">
                 <path
@@ -90,7 +90,7 @@
             </div>
           </div>
           <div>
-            <small>Value</small>
+            <small id="priceLabel">Value</small>
             <div><i class="credit"></i><b id="value"></b></div>
           </div>
         </div>
@@ -105,13 +105,16 @@
           ><button id="dock">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M2 21V8L12 3 22 8V21H17V12H7V21ZM10 18V21M14 18V21" /></svg
-            >Dock
+            ><span id="dockLabel">Dock</span>
           </button>
         </div>
       </section>
       <section id="station" hidden>
         <div class="strip">
-          <div><small id="zone"></small><button id="home" hidden>‹ Helix</button></div>
+          <div>
+            <button id="trials">Trials</button><small id="zone"></small
+            ><button id="home" hidden>‹ Helix</button>
+          </div>
           <h2 id="baseTitle">Helix Dock</h2>
           <div class="bank">
             <small>Credits</small>

@@ -15,7 +15,7 @@ export function beginEscape(g) {
   g.gap = 200
   g.wait = 0.7
   g.passed = 0
-  g.speed = 148 + Math.min(88, g.depth * 9)
+  g.speed = (148 + Math.min(88, g.depth * 9)) * (g.trial?.rule === 0 ? 1.32 : 1)
   g.threat = 3.4
   g.lock = null
   g.flash = 0
@@ -31,19 +31,20 @@ export function beginEscape(g) {
 }
 export function gate(g) {
   const key = g.key,
-    i = g.spawned++
-  g.gap = clamp(g.gap + (g.rand() < 0.5 ? -1 : 1) * (85 + g.rand() * 112), 64, 336)
+    i = g.spawned++,
+    rand = g.layout(900 + i)
+  g.gap = clamp(g.gap + (rand() < 0.5 ? -1 : 1) * (85 + rand() * 112), 64, 336)
   const add = (kind, x, extra = {}) => g.gates.push({ x, kind, y: -40, checked: false, ...extra })
   if (key === 'reactor' && i % 3 !== 2)
-    add('rotor', g.gap, { angle: g.rand() * Math.PI, spin: (g.rand() > 0.5 ? 1 : -1) * 2.2 })
+    add('rotor', g.gap, { angle: rand() * Math.PI, spin: (rand() > 0.5 ? 1 : -1) * 2.2 })
   else if (key === 'collapse') add('wall', g.gap, { width: 91, hp: 4, breakX: null })
   else if (key === 'reactor') add('door', g.gap, { width: 127 })
   else if (key === 'gravity' || key === 'race') {
     add('ring', g.gap)
     add(key === 'gravity' ? 'well' : 'car', g.gap < 200 ? g.gap + 87 : g.gap - 87)
   } else {
-    add('rock', 36 + g.rand() * 328)
-    if (g.rand() < 0.62) add('ring', g.gap)
+    add('rock', 36 + rand() * 328)
+    if (rand() < 0.62) add('ring', g.gap)
   }
   g.wait = key === 'reactor' ? 1.65 : key === 'collapse' ? 1.42 : key === 'race' ? 0.93 : 1.25
 }
@@ -51,6 +52,7 @@ function gain(g, n) {
   g.pressure = Math.max(0, g.pressure - 0.115)
   g.boost = Math.min(1, g.boost + n)
   g.near++
+  if (g.trial) g.trial.passes++
   g.bestChain = Math.max(g.bestChain || 0, g.near)
   if (g.near % 5 === 0) {
     const credits = Math.min(300, 80 + g.near * 8)
@@ -105,7 +107,7 @@ function threats(g, dt) {
 export function chase(g, dt) {
   g.beam = null
   g.boostTime = Math.max(0, g.boostTime - dt)
-  if (g.boostTime) g.clock += dt * 0.72
+  if (g.boostTime && !g.trial) g.clock += dt * 0.72
   g.pressure += dt * (g.key === 'gravity' ? 0.036 : 0.016)
   threats(g, dt)
   if (g.docked) return

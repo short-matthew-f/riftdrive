@@ -374,6 +374,23 @@ export function renderer(canvas) {
         label(r.x, r.y, '?', 21, '#b0c8de')
       } else rock(r, t)
     }
+    if (g.mark) {
+      const { x, left, charge } = g.mark
+      box(x - 26, 0, 52, g.y, '#ffd44916')
+      for (const dx of [-26, 26]) line(x + dx, 0, x + dx, g.y, '#ffdc6561', 1)
+      const y = 92
+      glow(c, x, y, 48, '#ffd75572')
+      disc(x, y, 24, '#1c1731')
+      circle(x, y, 23, '#826941', 3)
+      c.beginPath()
+      c.arc(x, y, 23, -Math.PI / 2, -Math.PI / 2 + tau * (charge ? charge / 0.58 : left / 4.5))
+      c.strokeStyle = charge ? mint : '#ffcc49'
+      c.lineWidth = 4
+      c.stroke()
+      for (const dy of [-6, 2])
+        poly([x - 10, y + dy - 2, x, y + dy + 5, x + 10, y + dy - 2], null, charge ? mint : '#ffe47d', 3)
+      targetMark(x, y, 28, '#ffdf88')
+    }
     if (g.beam && g.started) {
       const { x, y } = g.beam
       targetMark(x, y, 26, mint)

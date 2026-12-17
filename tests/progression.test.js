@@ -66,3 +66,15 @@ test('aces appear in sector three, fire a spread and pay one bounty', () => {
     assert.equal(g.bonus, 85)
   }
 })
+test('dock tips prioritize the current fight or escape over buying a mining ship', () => {
+  const g = play(1)
+  g.credits = 900
+  g.levels.gun = g.levels.laser = 1
+  g.enter('swarm')
+  assert.match(suggestion(g).title, /Cannons/)
+  g.mode = 3
+  g.bossStage = 1
+  assert.match(suggestion(g).title, /Beam power/)
+  g.enter('devourer')
+  assert.match(suggestion(g).title, /Plating/)
+})
