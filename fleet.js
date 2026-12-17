@@ -1,13 +1,12 @@
 import { builds } from './builds.js'
 import { glow } from './vista.js'
-import { ships } from './base.js'
+
 const image = (path) => {
   const i = new Image()
   i.src = path
   return i
 }
-const classic = image('ship.svg'),
-  station = image('station.svg')
+const classic = image('ship.svg')
 export const carrier = image('carrier.svg')
 export const paints = [
   '#5efffa',
@@ -56,7 +55,7 @@ const wings = [
 ]
 export function vessel(c, g, t) {
   const model = g.model
-  const col = g.paint ? paints[g.paint] : (builds[g.build]?.color ?? ships[model][4])
+  const col = g.paint ? paints[g.paint] : (builds[g.build]?.color ?? '#56ecff')
   const dark = '#0a122d'
   for (const d of [-1, 1]) {
     const h = 31 + Math.cos(34 * t) * 3 + (g.mode === 2 ? 10 : 0) + (g.boostTime ? 21 : 0)
@@ -161,111 +160,4 @@ export function vessel(c, g, t) {
     glow(c, x, 8, 10, color)
     polygon(c, [x - 4, 8, x, 2, x + 4, 8, x, 13], color, dark)
   }
-}
-export function dockArt(canvas, g, t, shipMode) {
-  const c = canvas.getContext('2d')
-  c.clearRect(0, 0, 400, 135)
-  for (let i = 1; i <= 68; i++) {
-    c.fillStyle = i % 3 ? '#46618e' : '#abc5e5'
-    c.fillRect((i * 763.73) % 400, (i * 113.27) % 135, 1.5, 1.5)
-  }
-  c.save()
-  c.translate(200, 66)
-  glow(c, 0, 0, 125, '#2282e971')
-  if (shipMode) {
-    c.scale(2.05, 2.05)
-    vessel(c, g, t)
-  } else {
-    for (let i = 0; i < 2; i++) {
-      c.beginPath()
-      c.ellipse(0, 0, 138 + i * 9, 40, -0.23, 0, Math.PI * 2)
-      c.lineWidth = 1
-      c.strokeStyle = '#71dfff42'
-      c.stroke()
-    }
-    if (station.naturalWidth) c.drawImage(station, -132, -59, 264, 118)
-    const bays = [
-      g.factories[2],
-      g.factories[3],
-      g.factories[0],
-      g.factories[1],
-      g.owned.length,
-      g.fleet.length > 1,
-      g.mastery[g.model],
-      g.delivered,
-    ]
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4 + 0.48,
-        x = Math.cos(a) * 85,
-        y = Math.sin(a) * 37 - 0.19 * x
-      const color = bays[i] ? ['#ff9951', '#5effe1', '#fff095', '#bc98ff'][i % 4] : '#59759a'
-      if (bays[i]) {
-        glow(c, x, y, 22, color + '99')
-        polygon(
-          c,
-          [x - 11, y - 9, x + 8, y - 9, x + 13, y - 4, x + 13, y + 9, x - 8, y + 9, x - 11, y + 5],
-          '#223961',
-          color,
-          1.5,
-        )
-        c.fillStyle = color
-        c.fillRect(x - 7, y - 4, 14, 2)
-        c.fillStyle = '#bffcff'
-        c.fillRect(x - 7, y + 2, 7, 3)
-      } else polygon(c, [x, y - 4, x + 4, y, x, y + 4, x - 4, y], '#111b35', color)
-    }
-    if (g.foundry) {
-      c.save()
-      c.translate(-98, 27)
-      // The copper furnace hangs from the outer arm.
-      polygon(c, [0, -11, 46, -22, 46, -9, 0, 3], '#3f5278', '#93bff4', 1)
-      for (const d of [-15, 5]) {
-        polygon(c, [d, -10, d, -31, d + 8, -31, d + 8, -10], '#46628e', '#ff9951')
-        c.fillStyle = '#ffc343'
-        c.fillRect(d - 1, -32, 10, 4)
-        glow(c, d + 4, -31, 12, '#ff932699')
-      }
-      polygon(c, [-24, -12, 17, -12, 24, -5, 24, 9, 17, 17, -16, 17, -24, 9], '#4f2c36', '#ffb45e', 1.8)
-      c.fillStyle = '#fc762b'
-      c.fillRect(-17, -7, 34, 16)
-      for (let i = 0; i < 5; i++) {
-        c.fillStyle = i < g.foundry ? '#ffed92' : '#5b2730'
-        c.fillRect(i * 7 - 16, -4, 5, 10)
-      }
-      glow(c, 0, 0, 29 + Math.sin(t * 3) * 4, '#ff853c7a')
-      c.restore()
-    }
-    if (g.bay) {
-      c.save()
-      c.translate(97, -24)
-      polygon(c, [0, -4, -49, -1, -49, 12, 0, 9], '#2b5473', '#87f6fc', 1)
-      polygon(
-        c,
-        [-27, -9, -18, -19, 18, -19, 27, -9, 27, 9, 18, 19, -18, 19, -27, 9],
-        '#183554',
-        '#53dfff',
-        1.7,
-      )
-      polygon(c, [-20, -9, 20, -9, 20, 11, -20, 11], '#0a1427', '#87f6fc', 1)
-      for (let i = 0; i < g.bay; i++) {
-        c.fillStyle = '#6dffea'
-        c.fillRect(-17 + 7 * i, -15, 5, 3)
-      }
-      drone(c, 0, 2 + Math.cos(t * 2) * 3, '#64fcfd', 1.25)
-      c.restore()
-    }
-    if (g.jobs.length) {
-      for (let i = 0; i < 5; i++) {
-        const p = (i * 0.2 + t * 0.19) % 1
-        c.fillStyle = '#ffc257'
-        c.fillRect(-140 + 105 * p, 57 - 28 * p, 5, 4)
-      }
-    }
-    drone(c, 143 * Math.sin(t * 0.6), 44 * Math.cos(t * 0.6) - 21 * Math.sin(t * 0.6))
-    c.translate(134, 22 + 4 * Math.cos(t))
-    c.rotate(-0.86)
-    c.scale(0.83, 0.83)
-    vessel(c, g, t)
-  }
-  c.restore()
 }

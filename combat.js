@@ -1,6 +1,6 @@
 import { merged, collector, perk } from './builds.js'
 import { clamp, distance } from './campaign.js'
-import { award } from './base.js'
+
 export const roles = [
   'Fighter',
   'Interceptor',
@@ -62,15 +62,15 @@ export function spawn(g, group) {
   const power = 1 + 1.24 * g.depth + 0.058 * g.depth ** 2
   for (const [i, kind] of kinds.entries()) {
     if (g.foes.length >= 10) break
-    if (g.offline && kind === 4) continue
+
     // From Furnace Belt on, introduce one marked ace at a time.
     const ace =
       !group &&
-      g.sector >= 3 &&
+      (g.spec.deep || g.sector >= 3) &&
       step % (g.sector < 6 ? 3 : 2) === 1 &&
       i === 0 &&
       !g.foes.some((a) => a.ace)
-    const max = Math.ceil(armor[kind] * power * (g.offline ? 0.8 : 1) * (ace ? 2 : 1))
+    const max = Math.ceil(armor[kind] * power * (ace ? 2 : 1))
     const offset = i - (kinds.length - 1) / 2
     const base = 200 + offset * Math.min(94, 328 / kinds.length)
     g.foes.push({
@@ -204,16 +204,15 @@ export function strike(g, f, d) {
     return
   }
   g.kills++
-  g.killsTotal++
+
   if (f.ace) {
-    g.bonus += 85
-    g.event('message', g.trial ? 'Ace down' : 'Ace down • +85 credits')
+    g.loot(3, f)
+    g.event('message', 'Ace down • Artifact recovered')
   }
   if (f.kind === 4) for (const a of g.foes) a.shield = 0
-  if (f.stolen) g.loot(f.stolen - 1, f, 1)
-  g.loot([4, 6, 7].includes(f.kind) ? 3 : f.kind === 5 ? 0 : 1, f)
-  if (g.has(4) && g.rand() < 0.35) g.allies = Math.min(3, g.allies + 1)
-  if (g.killsTotal % 12 === 0) g.fragments++
+  if (f.stolen) g.loot(f.stolen === 3 ? 3 : f.stolen - 1, f, 1)
+  g.loot(f.kind === 5 ? 0 : 1, f)
+  g.trigger('kill', f)
   if (g.rand() < 0.085 && f.y > 0)
     g.pickups.push({ x: f.x, y: f.y, type: ['pulse', 'shield', 'plasma'][Math.floor(g.rand() * 3)] })
   g.event('blast', f)
@@ -247,8 +246,7 @@ function boss(g, dt) {
       damagePart(g, core, g.beamDamage * (merged(g) ? 2 : 1))
     }
     if (!core.hp) {
-      g.duplicate = g.owned.includes(g.zone % 8)
-      award(g, g.zone % 8)
+      g.reward = 'Gate opened • Escape to secure the route'
       g.finishPart()
       return
     }
@@ -281,7 +279,7 @@ function boss(g, dt) {
         aim(g, core, g.ship, 1, speed, 'hook')
         break
       case 4:
-        for (const dx of [-99, 99]) aim(g, { x: x + dx, y }, g.ship, g.offline ? 0 : 1, speed)
+        for (const dx of [-99, 99]) aim(g, { x: x + dx, y }, g.ship, 1, speed)
         if (g.hunted) round(g, g.x, 0, 0, 130, 'mine')
         break
       case 5:
@@ -392,6 +390,7 @@ function bullets(g, dt) {
       if (f) {
         s.dead = true
         strike(g, f, g.gunDamage * (s.force || 1))
+        g.trigger('hit', f)
       } else if (g.mode === 3) {
         const wing = g.parts.find((p) => p.side && p.hp && distance(p, s) < 36)
         if (wing) {
@@ -408,34 +407,25 @@ export function fight(g, dt) {
   g.lasers = g.lasers.filter((l) => (l.time -= dt) > 0)
   if (g.mode === 3) {
     boss(g, dt)
-    if (g.choice || g.docked || g.mode !== 3) return
+    if (g.cleared || g.docked) return
   } else {
     // An early win starts a short mop-up. Defense jobs still last the full watch.
-    if (
-      !g.trial &&
-      !g.intro &&
-      !g.protect &&
-      !g.retreat &&
-      (g.key === 'rescue' ? g.saved >= 3 : g.kills >= 16)
-    ) {
+    if (!g.protect && !g.retreat && (g.key === 'rescue' ? g.saved >= 3 : g.kills >= 12)) {
       g.retreat = true
       g.duration = Math.min(g.duration, g.clock + 6)
       g.event('message', 'Objective met • Reinforcements stopped')
     }
     if (g.clock >= g.duration || (g.retreat && !g.foes.length && !g.shots.some((s) => s.hostile))) {
-      if (g.protect ? g.ally.hp : g.key === 'rescue' ? g.saved >= 3 : g.kills >= 16) {
-        g.bonus += 130
-        g.fragments += 2
-        if (g.trial) g.trial.objectives++
-        g.reward = g.trial ? 'Objective met • +200 points' : 'Objective met • +130 credits'
-        if (g.key === 'convoy') g.history.push(g.reward)
+      if (g.protect ? g.ally.hp : g.key === 'rescue' ? g.saved >= 3 : g.kills >= 12) {
+        g.loot(0, g.ship, 30)
+        g.reward = 'Objective met • +30 copper'
       } else
         g.reward =
           (g.protect
             ? 'Ally lost'
             : g.key === 'rescue'
               ? g.saved + '/3 pilots saved'
-              : g.kills + '/16 kills') + ' • Bonus missed'
+              : g.kills + '/12 kills') + ' • Bonus missed'
       g.finishPart()
       return
     }
@@ -458,7 +448,7 @@ export function fight(g, dt) {
   }
   g.pickups = g.pickups.filter((p) => {
     p.y += dt * 92
-    if (distance(p, g.ship) >= 36) {
+    if (distance(p, g.ship) >= (g.magnet ? 84 : 36)) {
       if (Math.abs(p.y - g.y) >= 30 || !collector(g, p.x, 32)) return p.y < 550
       if (g.build === 'echo' && perk(g, 1, 1)) g.repair(1)
     }

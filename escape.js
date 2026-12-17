@@ -16,7 +16,7 @@ export function beginEscape(g) {
   g.gap = 200
   g.wait = 0.7
   g.passed = 0
-  g.speed = (148 + Math.min(88, g.depth * 9)) * (g.trial?.rule === 0 ? 1.32 : 1)
+  g.speed = 148 + Math.min(88, g.depth * 9)
   g.threat = 3.4
   g.lock = null
   g.flash = 0
@@ -26,7 +26,7 @@ export function beginEscape(g) {
   g.cover = 200
   g.aimX = 200
   g.beam = null
-  g.sealed = g.zone === 4 && g.offline && g.heistTool === 1
+  g.sealed = false
   if (g.key === 'pursuit') g.hunted ??= true
   g.gates = []
 }
@@ -53,12 +53,12 @@ function gain(g, n) {
   g.pressure = Math.max(0, g.pressure - 0.115)
   g.boost = Math.min(1, g.boost + n)
   g.near++
-  if (g.trial) g.trial.passes++
+  g.trigger('pass', g.ship)
   g.bestChain = Math.max(g.bestChain || 0, g.near)
   if (g.near % 5 === 0) {
-    const credits = Math.min(300, 80 + g.near * 8)
-    g.bonus += credits
-    g.event('message', g.near + ' clean passes • +' + credits)
+    const credits = 10 + g.near
+    g.loot(0, g.ship, credits)
+    g.event('message', g.near + ' clean passes • +' + credits + ' copper')
   }
   g.event('rush', g.ship)
 }
@@ -70,9 +70,9 @@ function crash(g) {
   g.hurt()
 }
 export function boost(g) {
-  if (g.mode !== 2 || g.docked || g.cleared || g.boost < 1 || g.boostTime || g.choice) return false
+  if (g.mode !== 2 || g.docked || g.cleared || g.boost < 1 || g.boostTime) return false
   g.boost = 0
-  g.boostTime = 2.25
+  g.boostTime = 2.25 + (g.module(2) || g.mod('boost') ? 1 : 0)
   g.pressure = Math.max(0, g.pressure - 0.28)
   g.event('rush', g.ship)
   return true
@@ -108,7 +108,7 @@ function threats(g, dt) {
 export function chase(g, dt) {
   g.beam = null
   g.boostTime = Math.max(0, g.boostTime - dt)
-  if (g.boostTime && !g.trial) g.clock += dt * 0.72
+  if (g.boostTime) g.clock += dt * 0.72
   g.pressure += dt * (g.key === 'gravity' ? 0.036 : 0.016)
   threats(g, dt)
   if (g.docked) return
@@ -117,7 +117,7 @@ export function chase(g, dt) {
   for (const a of g.gates) {
     a.y += g.speed * dt * (g.boostTime ? 1.52 : 1)
     if (a.kind === 'rotor') a.angle += dt * a.spin
-    if (a.kind === 'door' && !g.intro) a.width = Math.max(88, a.width - dt * 15)
+    if (a.kind === 'door') a.width = Math.max(88, a.width - dt * 15)
     const dx = Math.abs(a.x - g.x),
       dy = g.y - a.y
     if (a.kind === 'wall' && dy > 22 && dy < 300 && dx > 44 && a.hp) {
@@ -158,13 +158,13 @@ export function chase(g, dt) {
         if (dx < 30 || collector(g, a.x, 30)) {
           if (dx >= 30 && g.build === 'echo' && perk(g, 1, 1)) g.repair(1)
           gain(g, 0.4)
-          g.loot(2, a)
+          g.loot(1, a, g.mod('yield') ? 4 : 1)
         } else if (g.key === 'gravity') g.pressure += 0.042
       } else if (kind === 'wall' || kind === 'door') {
         if (dx > a.width / 2 - 9 && (a.hp !== 0 || Math.abs(a.breakX - g.x) > 30)) crash(g)
         else {
           gain(g, 0.24)
-          if (kind === 'door' && dx < 24) g.loot(2, a)
+          if (kind === 'door' && dx < 24) g.loot(1, a, g.mod('yield') ? 4 : 1)
         }
       } else if (dx < 32) crash(g)
       else if (dx < 60) gain(g, 0.5)

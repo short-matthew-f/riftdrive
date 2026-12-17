@@ -69,12 +69,6 @@ export const builds = {
   },
 }
 export const perk = (g, tier, side) => g.perks?.[tier] === side
-export function grant(g, side) {
-  if (!g.cleared || !builds[g.build] || tiers[g.perks.length] !== g.sector || ![0, 1].includes(side))
-    return false
-  g.perks.push(side)
-  return true
-}
 export function resetRig(g) {
   g.rig = { pods: [], charge: 0, anchor: g.x, delay: 0, lock: 0, burst: 0, beams: [], side: 0 }
 }

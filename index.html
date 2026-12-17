@@ -21,120 +21,34 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <canvas id="sky" aria-hidden="true"></canvas>
-    <img id="satellite" alt="" src="station.svg" />
     <main>
-      <header>
-        <h1 aria-label="Riftdrive">
-          <svg viewBox="0 0 256 34" aria-hidden="true">
-            <path d="M0 32 17 1 34 32 23 27 17 15 11 27Z" fill="#48fff4" />
-            <path d="M17 21 22 32 17 30 12 32Z" fill="#ff9949" />
-            <g transform="translate(47 6) skewX(-13)" fill-rule="evenodd" fill="currentColor">
-              <path id="R" d="M0 0H19L23 4V11L19 15H17L23 22H15L9 15H6V22H0ZM6 5V10H16L17 9V6L16 5Z" />
-              <path d="M27 0H33V22H27ZM38 0H59V5H44V9H56V14H44V22H38ZM62 0H84V5H76V22H70V5H62Z" />
-              <g fill="#55eee9">
-                <path d="M89 0H107L113 6V16L107 22H89ZM95 5V17H104L107 14V8L104 5Z" />
-                <use href="#R" x="117" fill="#55eee9" />
-                <path
-                  d="M144 0H150V22H144ZM153 0H160L167 15 174 0H181L170 22H164ZM184 0H205V5H190V8.5H203V13.5H190V17H205V22H184Z"
-                />
-              </g>
-            </g>
-          </svg>
-        </h1>
-        <button class="icon" id="map" aria-label="Sector chart">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <path d="M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3zM8 3v15m8-12v15" />
-          </svg>
-        </button>
-        <button id="sound" class="icon"></button
-        ><button id="pause" class="icon" aria-label="Pause">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4H10V20H5ZM14 4H19V20H14Z" /></svg>
-        </button>
-      </header>
-      <section id="flight">
-        <div class="sector">
+      <canvas id="stars" aria-hidden="true"></canvas>
+      <section id="deck"></section>
+      <section id="flight" hidden>
+        <header>
           <div>
-            <small id="sector"></small>
-            <h2 id="location"></h2>
+            <small id="distance"></small>
+            <h2 id="room"></h2>
           </div>
-          <div id="phase"></div>
-        </div>
-        <div id="progress"></div>
-        <div id="goal"></div>
+          <button id="pause" aria-label="Pause">Ⅱ</button>
+        </header>
+        <div class="bar"><i id="progress"></i></div>
+        <div id="tip"></div>
         <div id="arena">
-          <canvas
-            id="view"
-            aria-label="Drag to pilot. Your ship mines and fires automatically. Use arrow keys to move or Space for pulse."
-          ></canvas>
-          <div id="prompt">
-            <strong>Tap or drag to pilot</strong><span>Your beam fires automatically</span>
-          </div>
-          <div id="yield" hidden></div>
+          <canvas id="view" aria-label="Tap a lane or drag to steer"></canvas>
           <div id="toast" hidden></div>
-          <div id="banner" role="status" hidden></div>
         </div>
-        <div id="telemetry">
-          <div><small>Hull</small><span id="hull"></span></div>
-          <div>
-            <small id="cargoLabel">Cargo</small>
-            <div>
-              <svg viewBox="0 0 24 24">
-                <path
-                  d="M12 1 22 7V17L12 23 2 17V7Z M2 7 12 13 22 7M12 13V23M7 4 17 10"
-                  fill="none"
-                  stroke="#c09cff"
-                  stroke-width="2"
-                /></svg
-              ><b id="cargo"></b>
-            </div>
-          </div>
-          <div>
-            <small id="priceLabel">Value</small>
-            <div><i class="credit"></i><b id="value"></b></div>
-          </div>
+        <div class="telemetry">
+          <div><small>Hull</small><b id="hp"></b></div>
+          <div><small>Hold</small><b id="cargo"></b></div>
+          <div><small id="reactor"></small><b id="energy"></b></div>
         </div>
-        <div class="actions">
-          <button class="primary" id="pulse">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="9" />
-              <path fill="currentColor" stroke="none" d="M14 4 6 14H11L10 20 18 10H13Z" /></svg
-            ><span>Pulse</span>
-          </button>
-          <button id="boost" hidden>Boost</button
-          ><button id="dock">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M2 21V8L12 3 22 8V21H17V12H7V21ZM10 18V21M14 18V21" /></svg
-            ><span id="dockLabel">Dock</span>
-          </button>
-        </div>
+        <div class="actions"><button id="pulse" class="primary"></button><button id="boost"></button></div>
       </section>
-      <section id="station" hidden>
-        <div class="strip">
-          <div>
-            <button id="trials">Trials</button><small id="zone"></small
-            ><button id="home" hidden>‹ Helix</button>
-          </div>
-          <h2 id="baseTitle">Helix Dock</h2>
-          <div class="bank">
-            <small>Credits</small>
-            <div><i class="credit"></i><b id="credits"></b></div>
-          </div>
-        </div>
-        <canvas width="800" height="270" id="baseArt" aria-label="Helix station"></canvas>
-        <button hidden id="suggest"></button>
-        <div id="report" role="status"></div>
-        <div id="ore"></div>
-        <div id="console"></div>
-        <button id="launch" class="primary"></button>
-      </section>
-      <dialog aria-labelledby="title">
-        <small id="eyebrow"></small>
-        <h2 id="title"></h2>
-        <div id="info"></div>
-        <div id="options"></div>
-      </dialog>
+      <dialog aria-labelledby="heading"></dialog>
+      <div id="notice" role="status" hidden></div>
     </main>
-    <script type="module" src="app.js"></script>
+    <input hidden id="file" type="file" accept=".json,application/json" />
+    <script type="module" src="exp/app.js"></script>
   </body>
 </html>

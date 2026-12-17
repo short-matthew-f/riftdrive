@@ -3,8 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.js",
-    "release": "node release.js",
-    "start": "python3 -m http.server 8054 --bind 127.0.0.1"
+    "test": "npm run build && node --test tests/*.test.js",
+    "release": "npm run build && node release.js",
+    "start": "python3 -m http.server 8054 --bind 127.0.0.1",
+    "build": "tsc",
+    "simulate": "npm run build && node tools/simulate.js"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
   }
 }

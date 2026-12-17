@@ -1,12 +1,15 @@
 import { builds, merged, perk } from './builds.js'
 import { glow, random, sky } from './vista.js'
-import { materials, clamp } from './game.js'
+import { clamp } from './campaign.js'
 import { carrier, drone, vessel } from './fleet.js'
-import { fork, routes } from './campaign.js'
-import { connected } from './mining.js'
+import { routes } from './exp/content.js'
+const connected = (a, b) => a.k === 1 && b.k === 1
 const tau = Math.PI * 2
 const colors = [
-  ...materials.map((m) => m[2]),
+  '#ff914a',
+  '#45dbff',
+  '#c288ff',
+  '#ffe36f',
   '#ff405b',
   '#4cf8ae',
   '#d888ff',
@@ -373,7 +376,17 @@ export function renderer(canvas) {
         disc(r.x, r.y, 23, '#111931')
         circle(r.x, r.y, 23, '#657699')
         label(r.x, r.y, '?', 21, '#b0c8de')
-      } else rock(r, t)
+      } else {
+        rock(r, t)
+        if (r.k === 7) label(r.x, r.y + 4, r.dir > 0 ? '›' : '‹', 32, '#fff')
+        if (r.k === 5) circle(r.x, r.y, 24 + 2 * Math.sin(t * 4), '#72ffa6', 2)
+        if (r.k === 6) {
+          circle(r.x, r.y, 15, '#be94ff', 2)
+          disc(r.x, r.y, 12, '#08061a')
+          circle(r.x, r.y, 31, '#bd81ff75', 1)
+        }
+        if (r.k === 12) targetMark(r.x, r.y, 24, '#ffda72')
+      }
     }
     if (g.mark) {
       const { x, left, charge } = g.mark
@@ -398,11 +411,6 @@ export function renderer(canvas) {
       glow(c, x, y + 21, 17, '#53fff3c9')
       line(x - 7, y + 21, x + 7, y + 21, 'white', 1.5)
     }
-    if (g.key === 'magma' || g.key === 'storm' || g.key === 'circuit' || g.key === 'slag') {
-      c.setLineDash([5, 7])
-      line(0, 350, 400, 350, '#ff715780', 1.5)
-      c.setLineDash([])
-    }
     if (g.hot) {
       box(47, 512, 306, 9, '#0f1b36')
       box(48, 513, g.heat * 304, 7, g.heat > 0.72 ? red : '#ffa755')
@@ -416,89 +424,9 @@ export function renderer(canvas) {
         line(x + i * r, y + j * r, x + i * r, y + j * (r - 12), col, 2)
       }
   }
-  function junction(g, t) {
-    if (g.choice === 'exit') {
-      if (g.sealed) {
-        for (let x = 0; x < 410; x += 80) {
-          poly([x, 0, x + 77, 0, x + 77, 96, x + 59, 119, x + 18, 119, x, 98], '#32456d', '#091124', 3)
-          box(x + 22, 0, 33, 94, '#1e2949')
-          line(x + 8, 99, x + 70, 99, '#ffac4c', 4)
-        }
-      }
-      module(260, 108, g.sealed ? 4 : 8, 24)
-      targetMark(260, 108, 38, '#ffcb6d')
-      if (g.hunted && carrier.naturalWidth) {
-        c.save()
-        c.translate(200, 538)
-        c.rotate(Math.PI)
-        c.drawImage(carrier, -135, -55, 270, 110)
-        c.restore()
-      }
-      const locked = g.aim >= 1
-      const x = g.tracked ?? g.x
-      const color = locked ? red : Math.abs(x - 260) < 38 ? mint : '#ffae41'
-      if (g.hunted) line(200, 503, x, 432, color, 2)
-      c.setLineDash([8, 5])
-      line(x, 432, x, 104, color, 2.5)
-      c.setLineDash([])
-      if (locked) box(x - 24, 80, 48, 460, '#ff36554a')
-      label(
-        200,
-        207,
-        g.sealed ? 'SEALED • TARGET THE LOCK' : g.offline ? 'SERVICE TUNNEL • CACHE' : 'BONUS CACHE',
-        20,
-        '#fff4af',
-      )
-      label(
-        200,
-        242,
-        locked ? (g.hunted ? 'DODGE NOW' : 'FIRING') : 'Line up on the gold target',
-        22,
-        color,
-      )
-      box(60, 269, 280, 6, '#21324d')
-      box(60, 269, 280 * Math.min(1, g.aim), 6, color)
-      return
-    }
-    const options = fork(g, g.choice)
-    if (g.choice === 'convoy' && carrier.naturalWidth) c.drawImage(carrier, 24, 7, 352, 144)
-    else {
-      for (let i = 0; i < 7; i++)
-        rock({ x: 32 + 56 * i, y: 74 + Math.sin(i) * 10, seed: i * 0.126, k: i % 3, hp: 1, flash: 0 }, t)
-      line(0, 117, 400, 117, '#2e4766', 9)
-      line(0, 117, 400, 117, mint, 2)
-    }
-    if (g.beam) beam(g.x, g.y - 20, g.beam)
-    for (let i = 0; i < 2; i++) {
-      const x = i ? 300 : 100,
-        col = i ? '#ffbd61' : mint
-      const r = 42
-      glow(c, x, 165, 83, col + '52')
-      disc(x, 165, r, '#0b162f')
-      circle(x, 165, r, col, 2)
-      targetMark(x, 165, r + 6, col)
-      if (g.choice === 'salvage' && i) drone(c, x, 165, mint, 2.4)
-      else if (g.choice === 'junction' && g.zone === 4 && i) crystal(x, 165, 2, 1.9, 0.1)
-      else
-        module(
-          x,
-          165,
-          [
-            g.choice === 'salvage' ? 4 : g.choice === 'convoy' ? 12 : g.zone === 4 ? 4 : 5,
-            g.choice === 'convoy' ? 8 : 6,
-          ][i],
-          27,
-        )
-      label(x, 248, options[i][0].toUpperCase(), 24, col)
-      label(x, 274, options[i][1], 16, '#c7d6ee')
-      box(x - 71, 296, 142, 6, '#293556')
-      box(x - 71, 296, g.charge[i] * 142, 6, col)
-    }
-    label(200, 352, 'Hold your ship under one target', 19, '#fff')
-  }
   function flagship(g, t) {
     const core = g.parts[2],
-      col = routes[g.zone][2],
+      col = '#' + routes[g.zone][4],
       x = core.x,
       y = core.y - 16
     glow(c, x, y, 205, col + '64')
@@ -814,6 +742,19 @@ export function renderer(canvas) {
         c.globalAlpha = 0.64
         c.scale(0.78, 0.78)
         vessel(c, g, reduced.matches ? 0 : t)
+        if (g.hull <= 2) {
+          for (const d of [-1, 1]) {
+            glow(c, d * 10, 14, 15, '#ff5235ab')
+            disc(d * 10, 17, 1.5, '#ff8d58')
+          }
+        }
+        if (g.focus > 0.01) {
+          c.beginPath()
+          c.arc(0, 0, 38, Math.PI, Math.PI * (1 + g.focus))
+          c.strokeStyle = '#fff8b0'
+          c.lineWidth = 2
+          c.stroke()
+        }
         c.restore()
         continue
       }
@@ -847,8 +788,7 @@ export function renderer(canvas) {
       line(399, y, 400 - w, y, '#8ac8f66b')
     }
     const { x, y } = g
-    if (g.choice) junction(g, t)
-    else if (!g.mode) {
+    if (!g.mode) {
       if (g.pulseTime > 0) {
         c.globalAlpha = g.pulseTime / 0.55
         c.fillStyle = '#3fffff3a'
@@ -877,7 +817,6 @@ export function renderer(canvas) {
     if (!reduced.matches && g.started) {
       recoil = Math.max(0, recoil - dt)
       if (dt) {
-        if (g.choice) trail = []
         trail.unshift({ x, y })
         if (trail.length > 12) trail.pop()
       }
@@ -893,9 +832,9 @@ export function renderer(canvas) {
         }
       }
     }
-    if (g.build && !g.choice) rigArt(g, t)
+    if (g.build) rigArt(g, t)
     effects(dt)
-    if (Math.abs(g.tx - g.x) > 18 && !g.choice) {
+    if (Math.abs(g.tx - g.x) > 18) {
       const ty = g.ty - 40
       poly([g.tx - 7, ty + 5, g.tx, ty, g.tx + 7, ty + 5], null, mint, 2)
     }
@@ -915,6 +854,19 @@ export function renderer(canvas) {
       c.restore()
     }
     vessel(c, g, reduced.matches ? 0 : t)
+    if (g.hull <= 2) {
+      for (const d of [-1, 1]) {
+        glow(c, d * 10, 14, 15, '#ff5235ab')
+        disc(d * 10, 17, 1.5, '#ff8d58')
+      }
+    }
+    if (g.focus > 0.01) {
+      c.beginPath()
+      c.arc(0, 0, 38, Math.PI, Math.PI * (1 + g.focus))
+      c.strokeStyle = '#fff8b0'
+      c.lineWidth = 2
+      c.stroke()
+    }
     c.restore()
   }
   function preview(canvas, g) {
