@@ -641,6 +641,10 @@ export function renderer(canvas) {
     if (type === 'fire') recoil = 0.08
     if (type === 'pulse') recoil = 0.16
     if (type === 'blast') shake = Math.max(shake, 0.08)
+    if (type === 'vent' || type === 'implosion') {
+      rings.push({ x: p.x, y: p.y, t: 0, [type]: k })
+      return
+    }
     if (type === 'arc') {
       rings.push({ x: p.x, y: p.y, to: k, t: 0, col: mint })
       return
@@ -677,7 +681,33 @@ export function renderer(canvas) {
     for (const a of rings) {
       a.t += dt
       c.globalAlpha = clamp(1 - a.t / (a.pulse ? 0.58 : 0.32), 0, 1)
-      if (a.to) line(a.x, a.y, a.to.x, a.to.y, a.col, 3)
+      if (a.vent) {
+        const dx = a.vent * 112
+        for (const y of [a.y - 6, a.y + 6]) line(a.x, y, a.x + dx, y, '#ffbc5888', 3)
+        const progress = reduced.matches ? 1 : Math.min(1, a.t / 0.18)
+        for (const offset of [0, 13, 26]) {
+          const x = a.x + a.vent * (112 * progress - offset)
+          if ((x - a.x) * a.vent < 0) continue
+          for (const d of [-1, 1]) line(x, a.y, x - a.vent * 7, a.y + d * 9, '#ffe6a8', 3)
+        }
+      } else if (a.implosion) {
+        const radius = a.implosion * (reduced.matches ? 1 : (1 - Math.min(1, a.t / 0.32)) ** 2)
+        circle(a.x, a.y, radius, '#d5a1ff', 2)
+        if (!reduced.matches)
+          for (let i = 0; i < 12; i++) {
+            const angle = (tau * i) / 12 + a.t * 3
+            const x = Math.cos(angle),
+              y = Math.sin(angle)
+            line(
+              a.x + x * radius,
+              a.y + y * radius,
+              a.x + x * (radius + 12),
+              a.y + y * (radius + 12),
+              '#f3cfff',
+              2,
+            )
+          }
+      } else if (a.to) line(a.x, a.y, a.to.x, a.to.y, a.col, 3)
       else circle(a.x, a.y, a.t * (a.pulse ? 1050 : 120), a.col, a.pulse ? 5 : 2)
     }
     rings = rings.filter((a) => a.t < (a.pulse ? 0.58 : 0.32))

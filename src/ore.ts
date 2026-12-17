@@ -1,14 +1,17 @@
 import { merged, mirror } from '../builds.js'
-import { distance, type Flight, type Point } from './flight.js'
+import { distance, type Flight } from './flight.js'
 import { clamp } from './world.js'
-export type Rock = Point & {
+export type Rock = {
+  // Survey, beam and collision checks share the same seven fixed lanes.
+  readonly x: number
+  readonly col: number
+  y: number
   hp: number
   max: number
   k: number
   seed: number
   flash: number
   slab: number
-  col: number
   dir: number
 }
 const features: Record<string, number> = {
@@ -123,13 +126,14 @@ export function fracture(g: Flight, r: Rock, damage: number, blast: boolean) {
       g.loot(1, r, 2)
       break
     case 6:
-      g.event('pulse', r)
+      g.implode(r, 84, g.power)
       g.loot(3, r)
       break
     case 7:
-      for (const a of near(145)) {
-        a.x = clamp(a.x + 44 * r.dir, 21, 379)
-        g.event('arc', r, a)
+      g.event('vent', r, r.dir)
+      for (const a of g.rocks) {
+        const ahead = (a.col - r.col) * r.dir
+        if (a.hp && Math.abs(a.y - r.y) < 1 && ahead > 0 && ahead <= 2) g.breakRock(a, g.power)
       }
       g.loot(0, r, 4)
       break
@@ -184,10 +188,6 @@ export function mine(g: Flight, dt: number) {
   for (const a of g.rocks) {
     a.y += g.speed * dt
     a.flash = Math.max(0, a.flash - dt)
-    if (a.hp && a.k === 6)
-      for (const b of g.rocks)
-        if (b !== a && Math.abs(a.y - b.y) < 115 && Math.abs(a.x - b.x) > 44)
-          b.x += Math.sign(a.x - b.x) * dt * 18
     if (a.hp && a.k === 5)
       for (const b of g.rocks)
         if (b.k === 10 && b.hp && distance(a, b) < 90) b.hp = Math.min(b.max, b.hp + dt * g.power)

@@ -330,6 +330,10 @@ export class Flight {
       }
     if (this.mode === 3) for (const a of this.parts) if (!!a.side !== !!this.bossStage) this.hitPart(a, dmg)
   }
+  implode(p: Point, radius: number, damage: number, blast = false) {
+    this.event('implosion', p, radius)
+    for (const a of this.rocks) if (a.hp && distance(a, p) < radius) this.breakRock(a, damage, blast)
+  }
   explode(p: Point) {
     this.trigger('blast', p)
     this.event('blast', p)
@@ -362,15 +366,7 @@ export class Flight {
       if ((this.mod('fire') || weapon === 1) && n % 4 === 0) this.explode(p)
     }
     if (k === 'ore') {
-      if (this.mod('horizon') && n % 8 === 0) {
-        this.event('pulse', p)
-        for (const a of this.rocks)
-          if (a.hp && distance(a, p) < 130) {
-            this.event('arc', a, p)
-            a.x = (a.x + p.x) / 2
-            this.breakRock(a, this.power * 4, true)
-          }
-      }
+      if (this.mod('horizon') && n % 8 === 0) this.implode(p, 130, this.power * 4, true)
       if (this.mod('hive') && n % 25 === 0) this.addDrone(p)
       if ((this.mod('living') && n % 35 === 0) || (this.module(5) && n % 50 === 0)) this.repair(1)
     }

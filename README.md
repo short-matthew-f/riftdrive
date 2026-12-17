@@ -24,7 +24,7 @@ Riftdrive is an offline-capable, portrait mining and space combat game. The deto
 ## Industrial and exploration goals
 
 - Refine copper for credits. Shipyard and Foundry levels increase hull and damage. Research opens more reactors, modules and field upgrades. Dispatch gathers up to eight hours of ore between collections. The Observatory reveals the route ahead.
-- Break cobalt chains, refract the beam through quartz, trigger red cores and use gas vents to displace rock. Cut green crystal roots before their shells regrow. Black wells pull in nearby rock. Explosions ruin gears and gold artifacts.
+- Break cobalt chains, refract the beam through quartz, trigger red cores and open vents to hit the next two spaces along the arrow. Cut green crystal roots before their shells regrow. Breaking a black well damages neighboring rocks. All surviving ore stays in its lane. Explosions ruin gears and gold artifacts.
 - Recover signals on separate trips to decode a lost transmission in Research. Look for a passage revealed by the Observatory.
 - Tune your rig after clearing regions 1, 3 and 6. Each cleared region also unlocks Deep Orbit. Win with crosswinds, faster ore and no starting armor for a medal. New engine colors become available through the ninth medal.
 

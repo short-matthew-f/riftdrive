@@ -1,4 +1,4 @@
-const cacheName = 'riftdrive-03327d2e4e22'
+const cacheName = 'riftdrive-f8341d044994'
 const files = [
   './',
   'index.html',

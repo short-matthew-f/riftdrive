@@ -282,3 +282,59 @@ test('field trades consume cargo once, rerolls survive reload and repair is capp
   assert.equal(h.run.cargo[1], 10)
   roundTrip(h)
 })
+
+test('vent chains hit only the next two spaces in the arrow direction and leave lanes intact', () => {
+  for (const dir of [-1, 1]) {
+    const g = game('tides')
+    const ore = (offset, row = 0) => {
+      const col = 3 + dir * offset
+      return { ...g.rocks[0], k: 0, col, x: 32 + col * 56, y: 200 + row * 56, hp: 10 }
+    }
+    const vent = { ...ore(0), k: 7, dir }
+    g.rocks = [vent, ore(-1), ore(1), ore(2), ore(3), ore(1, 1)]
+    const lanes = g.rocks.map((r) => r.x)
+    g.breakRock(vent, 10, true)
+    assert.deepEqual(
+      g.rocks.map((r) => r.x),
+      lanes,
+    )
+    assert.deepEqual(
+      g.rocks.map((r) => r.hp),
+      [0, 10, 9, 9, 10, 10],
+    )
+  }
+})
+test('wells and Event Horizon damage ore without pulling survivors out of their lanes', () => {
+  const g = game('mist')
+  const cells = [0, 1, 2, 3].map((col) => ({
+    ...g.rocks[0],
+    x: 32 + 56 * col,
+    col,
+    y: 140,
+    hp: 20,
+    k: col ? 0 : 6,
+  }))
+  g.rocks = cells
+  g.x = g.tx = 368 // Keep the automatic cutter away from the test row.
+  for (let i = 0; i < 30; i++) g.tick()
+  assert.deepEqual(
+    cells.map((r) => r.x),
+    [32, 88, 144, 200],
+  )
+  g.breakRock(cells[0], 20)
+  assert.deepEqual(
+    cells.map((r) => r.hp),
+    [0, 19, 20, 20],
+  )
+  g.spec.mods.push('horizon')
+  g.counter.ore = 7
+  g.loot(0, cells[0])
+  assert.deepEqual(
+    cells.map((r) => r.hp),
+    [0, 15, 16, 20],
+  )
+  assert.deepEqual(
+    cells.map((r) => r.x),
+    [32, 88, 144, 200],
+  )
+})

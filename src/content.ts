@@ -24,11 +24,11 @@ export const rooms: Record<string, Room> = {
   harvest: ['Vein', 'ore', 'Steer under ore. Hold a gold lane for a survey bonus.'],
   storm: ['Conduit', 'ore', 'Break blue cobalt to arc through touching deposits.'],
   slag: ['Caldera', 'ore', 'Red cores explode. Keep fragile machines out of the blast.'],
-  mist: ['Umbra', 'ore', 'Black wells pull nearby rock. Pulse to illuminate the field.'],
+  mist: ['Umbra', 'ore', 'Crack a black well to damage its neighbors. Pulse to illuminate the field.'],
   ruins: ['Foundry', 'ore', 'Drill gears with your beam. Explosions ruin their contents.'],
   frost: ['Prism', 'ore', 'Violet quartz splits your beam into nearby deposits.'],
   glacier: ['Garden', 'ore', 'Green roots regrow their crystal shells. Cut the roots first.'],
-  tides: ['Vents', 'ore', 'Open striped vents to blow ore sideways. Watch the arrows.'],
+  tides: ['Vents', 'ore', 'Striped vents hit the next two spaces along the arrow.'],
   swarm: ['Swarm', 'fight', 'Cut through diving wings. Defeat 12 ships for a bonus.'],
   rescue: ['Mayday', 'fight', 'Catch three green escape pods to earn salvage.'],
   siege: ['Siege', 'fight', 'Intercept incoming bombs to protect the relay.'],
@@ -155,7 +155,7 @@ export const gifts: Record<string, [string, string, number]> = {
   fortress: ['Mobile fortress', 'Keep four turrets active. They deploy twice as fast.', 99],
   horizon: [
     'Event horizon',
-    'Every eighth ore pickup implodes, pulling in nearby deposits and crushing them.',
+    'Every eighth ore pickup unleashes an implosion for 4× damage to nearby ore.',
     99,
   ],
   unstable: [

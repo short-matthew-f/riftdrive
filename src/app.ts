@@ -333,7 +333,7 @@ const manual = [
   [
     'Materials',
     'Copper refines into credits. Blue cobalt chains between neighbors. Violet quartz splits into two rays and yields cobalt. Cut gears and gold artifacts directly. Explosions destroy them.',
-    'Red cores explode. Green roots repair you and grow crystal shells. Striped vents shove rocks. Dark wells draw nearby ore inward.',
+    'Red cores explode. Green roots repair you and grow crystal shells. Vents hit two spaces along the arrow. Breaking a dark well damages nearby ore.',
   ],
   [
     'Expeditions',
