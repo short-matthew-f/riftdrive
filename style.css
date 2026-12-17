@@ -84,8 +84,7 @@ header,
 .bank div,
 #telemetry div div,
 .actions,
-nav,
-#hangar {
+nav {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -208,7 +207,7 @@ h2 {
   text-align: right;
   color: var(--signal);
   font:
-    700 5cqw/1 Barlow,
+    700 4.5cqw/1 Barlow,
     sans-serif;
   text-transform: uppercase;
   letter-spacing: 0.055em;
@@ -216,7 +215,7 @@ h2 {
 #phase small {
   margin-top: 1cqw;
   font:
-    700 2.9cqw DM,
+    700 2.55cqw DM,
     sans-serif;
   letter-spacing: 0.06em;
 }
@@ -296,13 +295,13 @@ h2 {
   color: #c5d5ec;
 }
 #banner {
-  top: 38%;
+  top: 22%;
   background: linear-gradient(90deg, transparent, #071124ec 18% 82%, transparent);
-  padding: 2.5cqw;
+  padding: 1.6cqw;
 }
 #banner strong {
   color: var(--signal);
-  font-size: 6.2cqw;
+  font-size: 5.3cqw;
 }
 #telemetry {
   background: #0f1c35;
@@ -403,26 +402,8 @@ h2 {
   border: 1px solid var(--edge);
   border-radius: 3cqw;
   padding: 3cqw;
-  gap: 2cqw;
+  gap: 1.6cqw;
   justify-content: space-between;
-}
-#hangar {
-  flex: 1;
-  min-height: 0;
-  position: relative;
-  isolation: isolate;
-  background: radial-gradient(ellipse, #2b5090, transparent 70%);
-}
-#hangar img {
-  position: absolute;
-  width: 44%;
-  height: 100%;
-  object-fit: contain;
-  left: 30%;
-  z-index: -1;
-}
-#hangar h2 {
-  font-size: 6.1cqw;
 }
 .bank {
   text-align: right;
@@ -434,15 +415,10 @@ h2 {
 #report {
   font-weight: 650;
   text-align: center;
-  font-size: 3.35cqw;
+  font-size: 3.1cqw;
+  min-height: 4cqw;
   line-height: 1.3;
   color: var(--aqua);
-}
-#refinery {
-  padding: 3cqw;
-  border: 1px solid var(--edge);
-  background: #142541;
-  border-radius: 2.3cqw;
 }
 h3 {
   font-size: 5.2cqw;
@@ -453,7 +429,11 @@ h3 {
 }
 #ore {
   display: flex;
-  margin: 2.3cqw 0 3cqw;
+  margin: 0;
+  padding: 1.4cqw 0;
+  background: #152641;
+  border-radius: 1.7cqw;
+  border: 1px solid #2b446a;
 }
 #ore > div {
   flex: 1;
@@ -465,14 +445,14 @@ h3 {
   justify-content: center;
   align-items: center;
   font:
-    700 5.5cqw Barlow,
+    700 4.6cqw Barlow,
     sans-serif;
 }
 #ore svg {
   width: 4.7cqw;
 }
 #ore small {
-  font-size: 2.5cqw;
+  font-size: 2.45cqw;
   letter-spacing: 0.04em;
 }
 #ore > div + div {
@@ -506,11 +486,11 @@ nav button[aria-pressed='true'] {
   gap: 1.4cqw;
 }
 #tech button {
-  min-height: 13.5cqw;
+  min-height: 12.4cqw;
   justify-content: space-between;
   padding: 1.4cqw 2.5cqw;
   font:
-    700 4.05cqw/1.24 DM,
+    700 3.85cqw/1.24 DM,
     sans-serif;
   letter-spacing: 0;
   text-align: left;
@@ -518,7 +498,7 @@ nav button[aria-pressed='true'] {
   background: #14243f;
 }
 #tech small {
-  font-size: 3.05cqw;
+  font-size: 3cqw;
   text-transform: none;
   letter-spacing: 0;
   font-weight: 500;
@@ -536,7 +516,7 @@ nav button[aria-pressed='true'] {
   align-items: center;
   justify-content: center;
   font:
-    700 4.3cqw Barlow,
+    700 4cqw Barlow,
     sans-serif;
   gap: 0.8cqw;
   min-width: 17cqw;
@@ -558,6 +538,7 @@ nav button[aria-pressed='true'] {
 }
 #launch {
   height: 11.5cqw;
+  font-size: 4.85cqw;
 }
 dialog {
   background: #0d1b34;
@@ -604,4 +585,160 @@ dialog h2 {
   main {
     width: min(calc(100% - 20px), calc(var(--safe) * 0.548), 620px);
   }
+}
+#goal {
+  font-size: 3.15cqw;
+  color: #d8edff;
+  background: #10203d;
+  text-align: center;
+  line-height: 1.26;
+  padding: 1.3cqw 0.8cqw;
+  min-height: 6.5cqw;
+}
+#location {
+  font-size: 6.3cqw;
+}
+#sector {
+  font-size: 2.6cqw;
+}
+#banner span {
+  font-size: 3.1cqw;
+  display: block;
+}
+#flight.running .actions {
+  gap: 1.4cqw;
+}
+.running .actions button {
+  min-width: 0;
+  padding: 0 1cqw;
+  flex: 1;
+  font-size: 4.8cqw;
+  gap: 0.9cqw;
+}
+.running .actions #pulse {
+  flex: 1.27;
+}
+#boost {
+  background: linear-gradient(#ffcf7f, #ff953c);
+  color: #261020;
+  border-color: #ffd16f;
+}
+#boost:disabled {
+  color: #c8dcfa;
+  background: linear-gradient(to right, #285584 var(--charged), #132540 var(--charged));
+  border-color: var(--edge);
+}
+#station > .strip {
+  min-height: 10cqw;
+}
+#station > .strip > div {
+  min-width: 24cqw;
+}
+#zone {
+  letter-spacing: 0.03em;
+  font-size: 2.55cqw;
+}
+#home {
+  min-height: 9.8cqw;
+  font-size: 4cqw;
+  padding: 0 3cqw;
+}
+#baseTitle {
+  font-size: 6cqw;
+  margin: 0;
+}
+#baseArt {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  object-fit: contain;
+  max-height: 42cqw;
+  background: radial-gradient(ellipse at 50% 50%, #17376544, #0a122600);
+}
+#console {
+  display: flex;
+  flex-direction: column;
+  gap: 1.85cqw;
+}
+#modules {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.6cqw;
+}
+#modules button {
+  min-height: 16cqw;
+  gap: 2cqw;
+  justify-content: flex-start;
+  text-align: left;
+  letter-spacing: 0.02em;
+  font-size: 4.5cqw;
+  background: linear-gradient(125deg, #1a3554, #14223e);
+  border: 1px solid #38557b;
+  padding: 1.4cqw 2cqw;
+}
+#modules svg {
+  color: #62f6ea;
+  flex: none;
+  width: 6.4cqw;
+}
+#modules button:nth-child(even) svg {
+  color: #ffc976;
+}
+#modules small {
+  font:
+    500 2.7cqw DM,
+    sans-serif;
+  color: #c0d0eb;
+  margin-top: 0.45cqw;
+  text-transform: none;
+  letter-spacing: 0;
+}
+#tech b i:not(.credit) {
+  display: block;
+  width: 3cqw;
+  height: 3cqw;
+  border-radius: 50%;
+}
+#console .dockNote {
+  color: #cedff5;
+  font-size: 3.35cqw;
+  line-height: 1.28;
+  text-align: center;
+  padding: 1.2cqw;
+}
+.job {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #2c4566;
+  padding: 1cqw;
+  font-size: 3.35cqw;
+}
+.job.current {
+  color: var(--aqua);
+}
+.shipPicker {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.shipPicker button {
+  width: 14cqw;
+  height: 11cqw;
+  font-size: 6cqw;
+}
+#toast {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 2%;
+  pointer-events: none;
+  border-radius: 1.4cqw;
+  background: #051326ed;
+  color: var(--aqua);
+  padding: 1.2cqw 2.4cqw;
+  font-weight: 700;
+  font-size: 3.05cqw;
+  text-align: center;
+  white-space: nowrap;
 }

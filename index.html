@@ -55,13 +55,15 @@
           </div>
           <div id="phase"></div>
         </div>
-        <div id="progress"><i></i><i></i><i></i></div>
+        <div id="progress"></div>
+        <div id="goal"></div>
         <div id="arena">
           <canvas
             id="view"
             aria-label="Drag to pilot. Your ship mines and fires automatically. Use arrow keys to move or Space for pulse."
           ></canvas>
           <div id="prompt"><strong>Drag to pilot</strong><span>Line up with ore to mine</span></div>
+          <div id="toast" hidden></div>
           <div id="banner" role="status" hidden></div>
         </div>
         <div id="telemetry">
@@ -91,7 +93,8 @@
               <path fill="currentColor" stroke="none" d="M14 4 6 14H11L10 20 18 10H13Z" /></svg
             ><span>Pulse</span>
           </button>
-          <button id="dock">
+          <button id="boost" hidden>Boost</button
+          ><button id="dock">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M2 21V8L12 3 22 8V21H17V12H7V21ZM10 18V21M14 18V21" /></svg
             >Dock
@@ -99,32 +102,18 @@
         </div>
       </section>
       <section id="station" hidden>
-        <div id="hangar">
-          <div>
-            <small>Orbital station</small>
-            <h2>Helix Dock</h2>
-          </div>
-          <img src="station.svg" alt="" />
+        <div class="strip">
+          <div><small id="zone"></small><button id="home" hidden>‹ Helix</button></div>
+          <h2 id="baseTitle">Helix Dock</h2>
           <div class="bank">
             <small>Credits</small>
             <div><i class="credit"></i><b id="credits"></b></div>
           </div>
         </div>
+        <canvas width="800" height="270" id="baseArt" aria-label="Helix station"></canvas>
         <div id="report" role="status"></div>
-        <div id="refinery">
-          <div class="strip">
-            <h3>Refinery</h3>
-            <span id="mult"></span>
-          </div>
-          <div id="ore"></div>
-          <button class="gold" id="refine"></button>
-        </div>
-        <div class="strip">
-          <h3>Upgrades</h3>
-          <span id="systems"></span>
-        </div>
-        <nav id="tabs" aria-label="Ship upgrades"></nav>
-        <div id="tech"></div>
+        <div id="ore"></div>
+        <div id="console"></div>
         <button id="launch" class="primary"></button>
       </section>
       <dialog aria-labelledby="title">

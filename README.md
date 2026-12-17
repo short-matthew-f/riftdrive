@@ -6,21 +6,52 @@ A standalone, offline-capable vector arcade game. The ship faces up and the worl
 
 ## Piloting
 
-Drag to steer, even across the lower edge of the playfield. The beam and cannons fire automatically. Use the other thumb to fire Pulse. A keyboard also works with WASD or the arrow keys, Space for Pulse and Escape to pause.
+Drag to steer. Move vertically to adjust your altitude while mining and fighting. The ship fires automatically. Use your other thumb to tap **Pulse** or **Boost**. On a keyboard, steer with WASD or the arrow keys, press Space for Pulse, Shift for Boost and Escape to pause.
 
-| Phase | Objective | Pulse |
+Each sector starts with seven encounters on the chart. Fly under one of the two targets at the first fork and hold there to add an eighth. The route waits for you to choose. The first ten sectors repeat at increasing difficulty. Dock at any time to repair and resume at the same position. Pause and open **Flight guide** to review the rules.
+
+| Encounter | What to look for | Pulse |
 | --- | --- | --- |
-| Mining | Cut ore above the ship. Hit red cores to detonate nearby rocks. Green pods repair one hull point. Steer around incoming rocks. | Fracture a wide strip ahead. |
-| Combat | Dodge aimed fire and clear the raiders. Command ships appear every third sector. | Clear hostile rounds and hit every visible enemy. |
-| Escape | Slip through the gates ahead of the shockwave. Collect amethyst at the center of a gate to push the wave back. | Phase through gates for 2.3 seconds and gain distance. |
+| Mining | Connected seams break together. Striped supports release a slab. Red cores explode and destroy nearby fossils, gears and relics, so extract fragile finds first. Green pods repair hull. Three gold keys open a vault. | Fracture a wide strip ahead, clear heat and illuminate hidden rock. |
+| Combat | Protect allies, intercept mines and bombs, rescue pilots or score 16 kills. Shoot the blue carrier to strip shields. Destroy pirates to take back stolen cargo. Fly through lightning, blue shields and orange chevrons for Pulse, cover and damage. | Clear hostile rounds and hit visible enemies. |
+| Flagship | Shoot both wing reactors, dodge the red sight, then keep the mining beam on the exposed core. Steer under the foundry or drone bay to bring it to Helix. | Strike exposed systems and cancel incoming fire. |
+| Escape | Watch the wave behind you. Chain rings, skim debris and dodge attacks to gain Boost. Every five clean passes earn a bonus. Use Boost to race ahead through obstacles. | Phase through hazards for 2.3 seconds and push back the wave. |
 
-The ten named sectors repeat at increasing difficulty. Watch for cobalt chain reactions, volatile cores, drifting ore and rich relic seams. Escape to earn a relic and an extra 25% cargo value. Fly on without docking to extend the bonus up to 100%.
+### Ten sectors
+
+| Sector | Signature encounters |
+| --- | --- |
+| Copper Drift | Collapse copper seams, protect the hauler and escape the Devourer's jaws. |
+| Azure Veil | Conduct a beam through cobalt, raid a convoy and fight a gravity well. |
+| Furnace Belt | Manage beam heat, race the skyway and dodge rotating turbines. |
+| Ghost Reach | Rescue pilots in open space, illuminate the shaft and evade sniper fire. |
+| Saffron Rift | Choose a scanner or winch for a raid on the Solar Foundry. |
+| Icefall | Shatter ice, recover fossils and drill a path through a collapsing tunnel. |
+| Neon Abyss | Start with a race, then rob a convoy before the reactor melts down. |
+| Tidal Vault | Escort a hauler, mine drifting formations and escape a cave-in and a gravity well. |
+| Shattered Sun | Hold the station and shelter in blue shadows during the solar flare. |
+| Event Horizon | Follow dark matter into the Singularity's crossfire against an inward pull. |
+
+In **Saffron Rift**, cutting the power weakens the convoy and seals the doors. Taking amethyst leaves the main exit open. A scanner finds a bypass, while a winch earns 120 credits. Disable the engines for a quieter escape or take 180 credits of freight and draw pursuit. Aim at gold during the breakout. If the carrier is following, wait for its sight to lock and then dodge. A tug can rescue you from a sealed door for up to 200 credits.
 
 ## Helix Dock
 
-Dock at any point for repairs. Refine cargo to fund upgrades in mining, combat or industry. Copper is worth 1 credit, cobalt 3, amethyst 6 and relics 12 before bonuses. The first 14-credit beam upgrade doubles mining damage. Launching processes any remaining cargo and closes the streak.
+**Spend raw ore before refining.** Launching converts all remaining cargo to credits and closes your streak. Copper is worth 1 credit, cobalt 3, amethyst 6 and relics 12 before bonuses. The first 14-credit beam upgrade doubles mining damage.
 
-Running out of hull or getting caught by the shockwave ends your streak. Recovery starts at half of each material rounded up. Upgrades, banked credits and forward progress survive the wreck.
+| Bay | What you can do |
+| --- | --- |
+| Ship tech | Upgrade mining, combat, refinery returns and wreck recovery. |
+| Production | Queue armor, repair bots, shield cells, mining drones and plasma lenses. The queue runs during flight. Upgrade conveyors, expand storage and automate a recipe. Salvage foundry and drone bay levels from bosses to lower armor costs and speed up drone fire. |
+| Hangar | Build and switch between eight ships, tune their hulls and weapons and choose engine colors. |
+| Equipment | Fit two of eight relics. The lab researches missing designs with parts from wrecks, buried machines and relic ore. |
+| Exchange | Deliver raw ore to fill orders. Every five fossils earn a museum payout. |
+| Navigation | Inspect the route, redirect reactor power and fit a tool before a heist. |
+
+Clear a sector for a relic and a 25% cargo bonus. Continue without docking to build the bonus up to 100%. Running out of hull or getting caught by the wave ends the streak. Recovery starts at half of each material rounded up. Upgrades, banked credits and forward progress survive the wreck.
+
+### Saves
+
+Saves stay in this browser or installed app under the original `riftdrive-v1` key. An in-progress flight from the first release keeps its board, sector, cargo and upgrades. Its current stretch becomes a short arrival encounter before the expanded route. The game pauses when hidden and after a reload.
 
 ## Install and develop
 

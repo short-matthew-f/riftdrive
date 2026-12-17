@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="144" viewBox="-176 -72 352 144"><defs><radialGradient id="sv-halo"><stop stop-color="#ffa650" stop-opacity=".7"/><stop offset=".47" stop-color="#ff773b" stop-opacity=".25"/><stop offset="1" stop-color="#ff6642" stop-opacity="0"/></radialGradient>
+<radialGradient id="sv-ice"><stop stop-color="#59fffa" stop-opacity=".84"/><stop offset=".38" stop-color="#169dff" stop-opacity=".32"/><stop offset="1" stop-color="#3452ff" stop-opacity="0"/></radialGradient>
+<radialGradient id="sv-violet"><stop stop-color="#e184ff" stop-opacity=".8"/><stop offset=".45" stop-color="#994cff" stop-opacity=".3"/><stop offset="1" stop-color="#a53cff" stop-opacity="0"/></radialGradient>
+<radialGradient id="sv-globe">
+<stop stop-color="#070f26"/><stop offset=".74" stop-color="#131c3b"/><stop offset=".92" stop-color="#6c3750"/><stop offset=".985" stop-color="#fa8b49"/><stop offset="1" stop-color="#fff7b2"/>
+</radialGradient>
+<linearGradient id="sv-metal" x1="0" x2=".14" y2="1"><stop stop-color="#b3e0ff"/><stop offset=".27" stop-color="#6485b5"/><stop offset=".5" stop-color="#485988"/><stop offset=".507" stop-color="#253052"/><stop offset="1" stop-color="#141c3b"/></linearGradient>
+<linearGradient id="sv-brass" x1="0" x2=".1" y2="1"><stop stop-color="#fff5b8"/><stop offset=".46" stop-color="#ffae43"/><stop offset=".54" stop-color="#cd622e"/><stop offset="1" stop-color="#783444"/></linearGradient>
+<linearGradient id="sv-armor" x1="0" x2=".34" y2="1"><stop stop-color="#ffb5a4"/><stop offset=".25" stop-color="#f75b66"/><stop offset=".52" stop-color="#7e3756"/><stop offset="1" stop-color="#291b43"/></linearGradient>
+<g id="sv-half">
+<path d="M14-58H51L80-42 105-54 173-5 148 21 103 20 75 54 35 34 0 65 0-52Z" fill="url(#sv-metal)" stroke="#15132b" stroke-width="4"/>
+<path d="M21-54H47L68-40 42-16 26-26Z M75-36 106-48 150-11 132 4H65L50-13Z" fill="url(#sv-armor)" stroke="#33182e" stroke-width="2"/>
+<path d="M67 12H93L73 45 47 27ZM114 13 164-4 138 14Z" fill="#b94655"/>
+<path d="M44-24 58-38M79-23H115M81-16H124M1 47 39 16" stroke="#25152d" stroke-width="4"/>
+<path d="M85-34 104-40 139-12M47 18 76 28" stroke="#ff9285" stroke-width="2" fill="none"/>
+<path d="M116-18 133-17 133 14 116 14Z" stroke="#321121" stroke-width="3" fill="url(#sv-metal)"/>
+<path d="M120 7V24M129 7V24" stroke="#ff9285" stroke-width="4"/>
+<path d="M31-50V-34M40-50V-34" stroke="#fff8ab" stroke-width="3"/>
+<path d="M89-27 100-27M108-27H115" stroke="#ffb55e" stroke-width="2"/>
+<path d="M83 15 74 25 70 20Z" fill="#ffbf6a"/>
+</g>
+</defs><g id="sv-carrier">
+<use href="#sv-half"/><use href="#sv-half" transform="scale(-1 1)"/>
+<path d="M0-63 26-49 41-2 30 47 0 71-30 47-41-2-26-49Z" fill="url(#sv-armor)" stroke="#210e2a" stroke-width="3"/>
+<path d="M-25-11 0-55 25-11 18 22 0 52-18 22Z" fill="#321932" stroke="#ff695c" stroke-width="3"/>
+<path d="M-21-10 0-31 21-10 0 20Z" fill="url(#sv-armor)"/>
+<path d="M-15-4 0 9 15-4" stroke="#ffbc75" stroke-width="4" fill="none"/>
+<circle cy="22" r="32" fill="url(#sv-halo)" class="rd-light"/><circle cy="22" r="6" fill="#fff2bf"/>
+</g>
+</svg>

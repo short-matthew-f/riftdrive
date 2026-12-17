@@ -1,6 +1,6 @@
 // Steer with delayed reactions, upgrade at Helix and log each encounter.
 import { Flight, STEP, tech, cost } from '../game.js'
-let seed = 707
+let seed = +process.argv[2] || 707
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 let deaths = 0,
   hits = 0
@@ -21,7 +21,7 @@ function upgrade() {
   }
   g.launch()
 }
-while (g.sector <= 20 && g.time < 2400) {
+while (g.sector <= 20 && g.time < 10000) {
   if (g.docked) upgrade()
   if (g.cleared) {
     console.log(
@@ -42,14 +42,25 @@ while (g.sector <= 20 && g.time < 2400) {
   }
   if (g.time >= next) {
     next = g.time + 0.31
-    const target =
-      g.mode === 0
-        ? g.rocks.find((r) => r.y < 420)
-        : g.mode === 1
-          ? g.foes[0]
-          : g.gates.find((a) => !a.checked)
-    if (target) g.move(target.x + (rand() - 0.5) * 32, 432)
-    if (g.mode !== 2 || g.pressure > 0.44) g.pulse()
+
+    let target
+    if (g.choice) {
+      if (g.choice === 'exit') target = { x: g.aim < 1 ? 260 : 100 }
+      else target = { x: g.sector % 2 ? 100 : 300 }
+    } else if (!g.mode) {
+      target = g.rocks.filter((a) => a.y < 363).sort((a, b) => b.y - a.y)[0]
+    } else if (g.mode === 1) {
+      target = g.foes.find((a) => a.hp && a.y < 280)
+    } else if (g.mode === 3) {
+      target = g.parts.find((p) => p.hp)
+    } else {
+      const a = g.gates.find((a) => !a.checked)
+      target = a?.kind === 'ring' || a?.width ? a : { x: (a?.x ?? 0) < 200 ? 320 : 80 }
+      if (g.key === 'solar' && g.lock != null) target = { x: g.cover }
+      if (g.boost >= 1) g.boostRun()
+    }
+    if (target) g.move(target.x + (rand() - 0.5) * 30, 432)
+    if (g.mode !== 2 || g.pressure > 0.4) g.pulse()
   }
   g.tick(STEP)
 }

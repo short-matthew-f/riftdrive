@@ -1,15 +1,37 @@
 import { glow, random, sky } from './vista.js'
 import { materials, clamp } from './game.js'
+import { carrier, drone, vessel } from './fleet.js'
+import { fork, routes } from './campaign.js'
+import { connected } from './mining.js'
 const tau = Math.PI * 2
-const colors = [...materials.map((m) => m[2]), '#ff405b', '#4cf8ae']
+const colors = [
+  ...materials.map((m) => m[2]),
+  '#ff405b',
+  '#4cf8ae',
+  '#d888ff',
+  '#ffca65',
+  '#ffed74',
+  '#fbefe0',
+  '#a8b4cd',
+  '#ff7042',
+  '#79efff',
+]
 const light = ['#fff1b3', '#e6ffff', '#ffe4ff', '#fffbc2', '#ffeade', '#eeffee']
 const dark = ['#b44524', '#175dde', '#8332cb', '#dd7a1c']
 const mint = '#4cffee',
   red = '#ff5261'
-const ship = new Image()
-ship.src = 'ship.svg'
+
 export function renderer(canvas) {
-  const c = canvas.getContext('2d', { alpha: false })
+  const screen = canvas.getContext('2d', { alpha: false })
+  let c = screen
+  // Draw each vector rock variant once. Damage, numbers and glints stay live.
+  const tiles = document.createElement('canvas')
+  const size = 144,
+    variants = 6
+  tiles.width = size * variants
+  tiles.height = size * colors.length
+  const atlas = tiles.getContext('2d')
+  const corners = []
   const bg = document.createElement('canvas')
   const reduced = matchMedia('(prefers-reduced-motion:reduce)')
   const rand = random(879)
@@ -87,12 +109,9 @@ export function renderer(canvas) {
     line(-6, -6, -5, 4, light[k], 1.4)
     c.restore()
   }
-  function rock(r, t) {
-    const { x, y, k, seed } = r
+  function drawTile(k, seed) {
     const col = colors[k]
     const rand = random(1 + Math.floor(seed * 10000))
-    c.save()
-    c.translate(x, y)
     glow(c, 0, 0, 34, col + '35')
     const points = []
     for (let i = 0; i < 9; i++) {
@@ -130,28 +149,46 @@ export function renderer(canvas) {
       crystal(-1, -6, k, 1.02, 0.11 + (seed - 0.5) * 0.54)
       crystal(12, 10, k, 0.35, 1)
       crystal(-12, 9, k, 0.29, -0.6)
+    } else {
+      module(0, 0, k, 16)
+    }
+    return points
+  }
+  function rock(r, t) {
+    const { x, y, k, seed } = r
+    const col = colors[k]
+    const v = Math.floor(seed * variants)
+    const id = k * variants + v
+    const u = v * size,
+      w = k * size
+    if (!corners[id]) {
+      atlas.save()
+      atlas.translate(u + size / 2, w + size / 2)
+      atlas.scale(2, 2)
+      try {
+        c = atlas
+        corners[id] = drawTile(k, (v + 0.5) / variants)
+      } finally {
+        c = screen
+        atlas.restore()
+      }
+    }
+    c.save()
+    c.translate(x, y)
+    c.drawImage(tiles, u, w, size, size, -36, -36, 72, 72)
+    if (k < 4) {
       if (k === 3) circle(0, 0, 26 + Math.sin(t * 4), col, 1.2)
       if (Math.sin(seed * 48 + t * 3) > 0.83) {
         line(-7, -15, 3, -15, 'white')
         line(-2, -20, -2, -10, 'white')
       }
-    } else {
-      disc(0, 0, 17, '#0c1124')
-      circle(0, 0, 16, col, 2)
-      glow(c, 0, 0, 25, col + 'a0')
-      if (k === 4) {
-        for (let i = 0; i < 6; i++) {
-          c.rotate(tau / 6)
-          poly([-4, -12, 4, -12, 0, -5], col)
-        }
-        disc(0, 0, 4, '#fff6e7')
-      } else {
-        line(-9, 0, 9, 0, col, 6)
-        line(0, -9, 0, 9, col, 6)
-      }
+    } else if (r.hp < r.max) {
+      box(-15, 16, 30, 4, '#081028')
+      box(-15, 16, (30 * r.hp) / r.max, 4, col)
     }
-    if (r.flash) poly(points, '#ffffff60')
-    if (k < 4) {
+    if (k === 11 && y > 223) circle(0, 0, 31 + Math.sin(t * 9) * 4, red, 2)
+    if (r.flash) poly(corners[id], '#ffffff60')
+    if (k < 4 && r.max) {
       const w = r.hp < 10 ? 9 : r.hp < 100 ? 12 : 16
       poly(
         [-w, 6, -w + 3, 3, w - 3, 3, w, 6, w, 16, w - 3, 19, -w + 3, 19, -w, 16],
@@ -165,9 +202,20 @@ export function renderer(canvas) {
   function foe(f) {
     c.save()
     c.translate(f.x, f.y)
-    const s = [1, 0.87, 1.24, 1.68][f.kind]
+    const s = [1, 0.89, 1.1, 1, 1.23, 0.66, 0.98, 1, 0.92, 1][f.kind]
     c.scale(s, s)
-    const col = ['#ff4c67', '#fc65fc', '#ff953e', '#ff4456'][f.kind]
+    const col = [
+      '#ff4c67',
+      '#fc65fc',
+      '#ff953e',
+      '#ff4456',
+      '#79b8ff',
+      '#ffad79',
+      '#6dffb4',
+      '#ffda5c',
+      '#aa77fd',
+      '#ff6942',
+    ][f.kind]
     glow(c, 0, 0, 34, col + '68')
     for (const side of [-1, 1]) {
       c.save()
@@ -175,12 +223,19 @@ export function renderer(canvas) {
       poly([0, -15, 13, -12, 23, -19, 20, 5, 11, 16, 12, 4, 0, 11], '#351833', col, 1.6)
       poly([12, -8, 21, -15, 16, 6], col)
       poly([1, -13, 11, -10, 8, 3, 0, 13], '#88547c')
-      if (f.kind > 1) poly([21, -4, 28, -13, 26, 10, 22, 14], '#923f36', col)
+      if ([2, 4, 8].includes(f.kind)) poly([21, -4, 28, -13, 26, 10, 22, 14], '#923f36', col)
       c.restore()
     }
-    disc(0, 0, 8, '#141026')
-    disc(0, 1, 5, f.flash ? 'white' : col)
-    line(-4, 1, 4, 1, 'white', 2)
+    if (f.kind === 3) line(0, 8, 0, 24, col, 4)
+    if (f.kind === 4) circle(0, 0, 25, col, 2)
+    if (f.kind === 6) module(0, 0, 5, 10)
+    else if (f.kind === 9) module(0, 0, 4, 11)
+    else if (f.kind === 7) crystal(0, 0, 3, 0.85, 0)
+    else {
+      disc(0, 0, 8, '#141026')
+      disc(0, 1, 5, f.flash ? 'white' : col)
+      line(-4, 1, 4, 1, 'white', 2)
+    }
     if (f.fire < 0.38) glow(c, 0, 14, 16, '#fffbae')
     line(-16, -24, 16, -24, '#040817', 4)
     line(-16, -24, -16 + (32 * f.hp) / f.max, -24, col, 2.5)
@@ -207,6 +262,404 @@ export function renderer(canvas) {
       for (const d of [-1, 1])
         poly([g.x + 32 * d, g.y - 5, g.x + 25 * d, g.y, g.x + 32 * d, g.y + 5], null, mint, 2)
     }
+  }
+  function beam(x, y, end, col = mint) {
+    for (const [w, a] of [
+      [12, '24'],
+      [5, '94'],
+      [2, 'ff'],
+    ])
+      line(x, y, end.x, end.y, col + a, w)
+    line(x, y, end.x, end.y, '#fffbe2', 1)
+    glow(c, end.x, end.y, 30, col + 'ae')
+  }
+  function box(x, y, w, h, color) {
+    c.fillStyle = color
+    c.fillRect(x, y, w, h)
+  }
+  function module(x, y, k, r) {
+    const color = colors[k]
+    glow(c, x, y, r * 1.65, color + '87')
+    disc(x, y, r, '#0d172f')
+    circle(x, y, r, color, 2)
+    c.save()
+    c.translate(x, y)
+    c.scale(r / 18, r / 18)
+    if (k === 4) {
+      for (let i = 0; i < 6; i++) {
+        c.rotate(tau / 6)
+        poly([-4, -13, 4, -13, 0, -5], color)
+      }
+      disc(0, 0, 4, '#fff6e7')
+    } else if (k === 5) {
+      line(-9, 0, 9, 0, color, 6)
+      line(0, -9, 0, 9, color, 6)
+    } else if (k === 6) {
+      for (let i = 0; i < 5; i++) {
+        crystal(0, -8, 2, 0.46, 0)
+        c.rotate(tau / 5)
+      }
+      disc(0, 0, 5, '#fff')
+    } else if (k === 7) {
+      for (let i = -1; i <= 1; i++) {
+        line(i * 7 - 3, -8, i * 7 + 3, 8, color, 4)
+      }
+      line(-11, -10, 11, -10, '#fff', 2)
+      line(-11, 10, 11, 10, '#fff', 2)
+    } else if (k === 8) {
+      circle(-4, -4, 5, color, 3)
+      line(0, 0, 9, 9, color, 3)
+      line(4, 6, 8, 2, color, 3)
+    } else if (k === 9) {
+      c.beginPath()
+      for (let i = 0; i < 135; i++) c.lineTo(Math.cos(i / 10) * i * 0.086, Math.sin(i / 10) * i * 0.086)
+      c.strokeStyle = color
+      c.lineWidth = 2.5
+      c.stroke()
+    } else if (k === 10) {
+      for (let i = -1; i <= 1; i++) line(-9, i * 6, 9, i * 6, color, 3)
+    } else if (k === 11) {
+      poly([0, -14, 13, 10, -13, 10], color)
+      line(0, -6, 0, 2, '#271534', 3)
+      disc(0, 6, 1.5, '#271534')
+    } else {
+      for (let i = 0; i < 6; i++) {
+        box(-3, -13, 6, 6, color)
+        c.rotate(tau / 6)
+      }
+      circle(0, 0, 7, color, 4)
+    }
+    c.restore()
+  }
+  function formation(g, t) {
+    const cells = new Map()
+    for (const r of g.rocks) {
+      if (r.col == null) continue
+      const col = cells.get(r.col) || []
+      col.push(r)
+      cells.set(r.col, col)
+      const neighbors = [col.at(-2), cells.get(r.col - 1)?.at(-1)]
+      for (const a of neighbors) {
+        if (!a || a.slab !== r.slab || Math.hypot(a.x - r.x, a.y - r.y) > 67) continue
+        line(a.x, a.y, r.x, r.y, '#0c142c', 38)
+        line(a.x, a.y, r.x, r.y, '#26304b', 31)
+        line(a.x, a.y - 6, r.x, r.y - 6, '#394468', 7)
+        if (connected(r, a)) line(a.x, a.y, r.x, r.y, colors[r.k], 5)
+      }
+    }
+    for (const r of g.rocks) {
+      if (g.dark && Math.abs(g.x - r.x) > 82 && r.y < 290) {
+        disc(r.x, r.y, 23, '#111931')
+        circle(r.x, r.y, 23, '#657699')
+        label(r.x, r.y, '?', 21, '#b0c8de')
+      } else rock(r, t)
+    }
+    if (g.key === 'magma' || g.key === 'storm' || g.key === 'circuit' || g.key === 'slag') {
+      c.setLineDash([5, 7])
+      line(0, 350, 400, 350, '#ff715780', 1.5)
+      c.setLineDash([])
+    }
+    if (g.hot) {
+      box(47, 512, 306, 9, '#0f1b36')
+      box(48, 513, g.heat * 304, 7, g.heat > 0.72 ? red : '#ffa755')
+      label(200, 499, g.jam ? 'COOLING' : 'HEAT', 15, '#fff5ce')
+    }
+  }
+  function targetMark(x, y, r, col) {
+    for (const i of [-1, 1])
+      for (const j of [-1, 1]) {
+        line(x + i * r, y + j * r, x + i * (r - 12), y + j * r, col, 2)
+        line(x + i * r, y + j * r, x + i * r, y + j * (r - 12), col, 2)
+      }
+  }
+  function junction(g, t) {
+    if (g.choice === 'exit') {
+      if (g.sealed) {
+        for (let x = 0; x < 410; x += 80) {
+          poly([x, 0, x + 77, 0, x + 77, 96, x + 59, 119, x + 18, 119, x, 98], '#32456d', '#091124', 3)
+          box(x + 22, 0, 33, 94, '#1e2949')
+          line(x + 8, 99, x + 70, 99, '#ffac4c', 4)
+        }
+      }
+      module(260, 108, g.sealed ? 4 : 8, 24)
+      targetMark(260, 108, 38, '#ffcb6d')
+      if (g.hunted && carrier.naturalWidth) {
+        c.save()
+        c.translate(200, 538)
+        c.rotate(Math.PI)
+        c.drawImage(carrier, -135, -55, 270, 110)
+        c.restore()
+      }
+      const locked = g.aim >= 1
+      const x = g.tracked ?? g.x
+      const color = locked ? red : Math.abs(x - 260) < 38 ? mint : '#ffae41'
+      if (g.hunted) line(200, 503, x, 432, color, 2)
+      c.setLineDash([8, 5])
+      line(x, 432, x, 104, color, 2.5)
+      c.setLineDash([])
+      if (locked) box(x - 24, 80, 48, 460, '#ff36554a')
+      label(
+        200,
+        207,
+        g.sealed ? 'SEALED • TARGET THE LOCK' : g.offline ? 'SERVICE TUNNEL • CACHE' : 'BONUS CACHE',
+        20,
+        '#fff4af',
+      )
+      label(
+        200,
+        242,
+        locked ? (g.hunted ? 'DODGE NOW' : 'FIRING') : 'Line up on the gold target',
+        22,
+        color,
+      )
+      box(60, 269, 280, 6, '#21324d')
+      box(60, 269, 280 * Math.min(1, g.aim), 6, color)
+      return
+    }
+    const options = fork(g, g.choice)
+    if (g.choice === 'convoy' && carrier.naturalWidth) c.drawImage(carrier, 24, 7, 352, 144)
+    else {
+      for (let i = 0; i < 7; i++)
+        rock({ x: 32 + 56 * i, y: 74 + Math.sin(i) * 10, seed: i * 0.126, k: i % 3, hp: 1, flash: 0 }, t)
+      line(0, 117, 400, 117, '#2e4766', 9)
+      line(0, 117, 400, 117, mint, 2)
+    }
+    if (g.beam) beam(g.x, g.y - 20, g.beam)
+    for (let i = 0; i < 2; i++) {
+      const x = i ? 300 : 100,
+        col = i ? '#ffbd61' : mint
+      const r = 42
+      glow(c, x, 165, 83, col + '52')
+      disc(x, 165, r, '#0b162f')
+      circle(x, 165, r, col, 2)
+      targetMark(x, 165, r + 6, col)
+      if (g.choice === 'salvage' && i) drone(c, x, 165, mint, 2.4)
+      else if (g.choice === 'junction' && g.zone === 4 && i) crystal(x, 165, 2, 1.9, 0.1)
+      else
+        module(
+          x,
+          165,
+          [
+            g.choice === 'salvage' ? 4 : g.choice === 'convoy' ? 12 : g.zone === 4 ? 4 : 5,
+            g.choice === 'convoy' ? 8 : 6,
+          ][i],
+          27,
+        )
+      label(x, 248, options[i][0].toUpperCase(), 24, col)
+      label(x, 274, options[i][1], 16, '#c7d6ee')
+      box(x - 71, 296, 142, 6, '#293556')
+      box(x - 71, 296, g.charge[i] * 142, 6, col)
+    }
+    label(200, 352, 'Hold your ship under one target', 19, '#fff')
+  }
+  function flagship(g, t) {
+    const core = g.parts[2],
+      col = routes[g.zone][2],
+      x = core.x,
+      y = core.y - 16
+    glow(c, x, y, 205, col + '64')
+    for (const p of g.parts) {
+      if (!p.side || !p.hp) continue
+      const side = p.side
+      c.save()
+      c.translate(x, y)
+      c.scale(side, 1)
+      const horn = [14, 56, 10, 72, 34, 78, 69, 8, 32, 52][g.zone]
+      poly([0, -50, 49, -35, 92, -51, 155, -horn, 137, 29, 83, 43, 31, 27, 0, 62], '#152844', col, 2)
+      poly([31, -19, 112, -35, 132, -10, 94, 32, 38, 18], '#355071', col)
+      if (g.zone === 1 || g.zone === 7) {
+        for (let i = 0; i < 3; i++) circle(68, -20, 8 + i * 9, col, 2)
+      }
+      if (g.zone === 5 || g.zone === 8)
+        for (let i = 0; i < 4; i++) crystal(49 + i * 20, -35, g.zone === 5 ? 1 : 3, 1.35, 0.58)
+      if (g.zone === 2 || g.zone === 4 || g.zone === 6) {
+        for (let i = 0; i < 4; i++) box(40 + i * 11, 6, 6, 29, col)
+      }
+      if (g.zone === 3 || g.zone === 7 || g.zone === 9) circle(109, 0, 53 + Math.sin(t * 2) * 3, col)
+      c.restore()
+    }
+    if (g.zone === 4 && carrier.naturalWidth && g.parts[0].hp && g.parts[1].hp)
+      c.drawImage(carrier, x - 151, y - 60, 302, 124)
+    for (const p of g.parts) {
+      if (!p.hp) continue
+      const locked = !p.side && !g.bossStage
+      const hue = locked ? '#92a2cf' : p.side ? col : mint
+      const r = p.side ? 31 : 44
+      disc(p.x, p.y, r, p.flash ? '#ffffff' : '#09122a')
+      circle(p.x, p.y, r, hue, 3)
+      c.save()
+      c.translate(p.x, p.y)
+      c.rotate(t * (p.side || 0.5))
+      c.setLineDash([7, 5])
+      circle(0, 0, r - 6, hue, 3)
+      c.restore()
+      if (locked) label(p.x, p.y, 'LOCK', 19, hue)
+      else if (p.side) module(p.x, p.y, 4, 17)
+      else crystal(p.x, p.y, g.zone % 4, 2.0, 0.15)
+      box(p.x - r, p.y + r + 8, r * 2, 5, '#0f1835')
+      box(p.x - r, p.y + r + 8, (r * 2 * p.hp) / p.max, 5, hue)
+      if (!locked) targetMark(p.x, p.y, r + 4, hue)
+    }
+    if (g.zone === 7 || g.zone === 9) {
+      for (let i = 0; i < 4; i++) circle(200, 532, 38 + ((t * 57 + i * 31) % 124), col + '5a', 2)
+    }
+    if (g.sight != null) warning(g.sight, g.sweep)
+    if (g.beam) beam(g.x, g.y - 28, g.beam)
+  }
+  function warning(x, time) {
+    box(x - 19, 0, 38, 540, '#ff36542a')
+    line(x, 0, x, 540, red, 1.5)
+    circle(x, 388, 10 + time * 21, red, 2)
+  }
+  function battle(g, t) {
+    if (g.mode === 3) flagship(g, t)
+    if (g.protect && g.ally.hp) {
+      const a = g.ally
+      drone(c, a.x, a.y, '#75ffc1', 2)
+      label(a.x, a.y + 28, 'ALLY ' + a.hp + '/7', 14, mint)
+    }
+    for (const p of g.pickups) {
+      if (!p.type) {
+        module(p.x, p.y, 5, 15)
+        continue
+      }
+      const hue = { plasma: '#ff9f43', shield: '#89afff', pulse: mint }[p.type]
+      glow(c, p.x, p.y, 34, hue + '8c')
+      disc(p.x, p.y, 16, '#0c1634')
+      circle(p.x, p.y, 16, hue, 2)
+      const { x, y } = p
+      if (p.type === 'pulse')
+        poly([x + 4, y - 11, x - 7, y + 1, x, y + 1, x - 3, y + 11, x + 8, y - 2, x + 1, y - 2], hue)
+      else if (p.type === 'plasma')
+        for (const d of [-4, 3]) poly([x - 8, y + d + 4, x, y + d - 2, x + 8, y + d + 4], null, hue, 3)
+      else poly([x, y - 9, x - 9, y - 6, x - 7, y + 4, x, y + 10, x + 7, y + 4, x + 9, y - 6], null, hue, 3)
+    }
+    for (const l of g.lasers) {
+      box(l.x - 17, 0, 34, 540, '#ff3b5f65')
+      line(l.x, 0, l.x, 540, '#ff744f', 10)
+      line(l.x, 0, l.x, 540, '#fff', 3)
+    }
+    for (const f of g.foes)
+      if (f.hp) {
+        if (f.lock != null) warning(f.lock, f.fire)
+        foe(f)
+        if (f.shield) circle(f.x, f.y, 28, mint, 2)
+        if (f.stolen) crystal(f.x, f.y + 23, f.stolen - 1, 0.65, 0)
+      }
+    for (const s of g.shots) {
+      const col = s.hostile ? '#ff434e' : mint
+      glow(c, s.x, s.y, 16, col + 'b0')
+      if (s.kind === 'mine' || s.kind === 'bomb') module(s.x, s.y, s.kind === 'mine' ? 4 : 11, 12)
+      else if (s.hostile) {
+        disc(s.x, s.y, 6, col)
+        disc(s.x, s.y, 3.2, s.kind === 'hook' ? '#ab47fe' : '#fff7b8')
+      } else {
+        line(s.x, s.y, s.x, s.y + 14, col, 5)
+        line(s.x, s.y, s.x, s.y + 12, 'white', 2)
+      }
+    }
+  }
+  function runArt(g, t) {
+    if (g.key === 'gravity') {
+      glow(c, 200, 560, 178, '#b861ff')
+      for (let i = 0; i < 6; i++) circle(200, 557, 49 + i * 12 + Math.sin(t * 5) * 4, '#da87ff96', 2)
+      disc(200, 557, 68, '#08031b')
+    }
+    for (const a of g.gates) {
+      const { x, y } = a
+      if (a.kind === 'door') gate(a)
+      if (a.kind === 'ring' && !a.checked) {
+        glow(c, x, y, 39, '#36eaff84')
+        circle(x, y, 25, mint, 2)
+        crystal(x, y, 2, 0.85, 0.1)
+      }
+      if (a.kind === 'car') drone(c, x, y, red, 2.6)
+      if (a.kind === 'well') {
+        glow(c, x, y, 48, '#cb37ff99')
+        disc(x, y, 25, '#050218')
+        circle(x, y, 26, '#fe4bba', 2)
+      }
+      if (a.kind === 'rock') rock({ x, y, k: 11, seed: 0.55 }, t)
+      if (a.kind === 'wall') {
+        box(0, y - 21, 400, 42, '#603748')
+        for (let i = 0; i < 10; i++)
+          poly([i * 40, y - 20, (i + 1) * 40, y - 20, i * 40 + 27, y + 21], '#b05f51', '#ff9a66')
+        box(x - a.width / 2, y - 22, a.width, 44, '#070f22')
+        if (a.breakX != null) {
+          if (a.hp > 0) module(a.breakX, y, 7, 14)
+          else box(a.breakX - 32, y - 22, 64, 44, '#0d2033')
+        }
+      }
+      if (a.kind === 'rotor') {
+        c.save()
+        c.translate(x, y)
+        c.rotate(a.angle)
+        for (let i = 0; i < 4; i++) {
+          poly([0, -5, 66, -8, 84, 2, 0, 6], '#773852', '#ff7847', 2)
+          line(15, -2, 67, -3, '#ffbf6d', 3)
+          c.rotate(Math.PI / 2)
+        }
+        disc(0, 0, 13, '#fe8f39')
+        disc(0, 0, 7, '#1a1137')
+        c.restore()
+      }
+    }
+    if (g.beam) beam(g.x, g.y - 29, g.beam)
+    if (g.key === 'solar' && (g.lock != null || g.flash)) {
+      const x = g.cover
+      box(0, 0, 400, 540, g.flash ? '#ff873184' : '#f476302f')
+      box(x - 51, 320, 102, 220, '#0b516b')
+      for (const dx of [-51, 51]) line(x + dx, 320, x + dx, 540, mint, 2)
+      rock({ x, y: 315, k: 1, hp: 1, seed: 0.48 }, t)
+      label(x, 365, 'SHELTER', 16, mint)
+    }
+    if (g.hunted) {
+      c.save()
+      c.translate(g.x, 542)
+      c.rotate(Math.PI)
+      if (carrier.naturalWidth) c.drawImage(carrier, -101, -46, 202, 92)
+      c.restore()
+      if (g.lock != null) {
+        warning(g.lock, Math.min(0.9, g.threat))
+        label(
+          clamp(g.lock, 28, 372),
+          345,
+          g.threat > 0.69 ? 'TRACK' : 'DODGE',
+          16,
+          g.threat > 0.69 ? '#ff874d' : '#fff',
+        )
+      }
+      if (g.flash) line(g.aimX, 0, g.aimX, 540, red, 24)
+    }
+    const front = 531 - g.pressure * 92
+    if (g.key === 'devourer') {
+      const x = g.flash ? g.aimX : (g.lock ?? g.x)
+      const y = g.flash ? 381 : front - 14
+      if (g.lock != null) box(x - 58, 350, 116, 190, '#ff383c44')
+      box(x - 68, y, 136, 166, '#8c2333')
+      for (let i = 0; i < 6; i++) {
+        const a = x - 66 + i * 22
+        poly([a, y + 3, a + 11, y - 23, a + 21, y + 3], '#ffcd91', red, 2)
+      }
+      if (g.lock != null) label(clamp(x, 28, 372), 365, g.threat > 0.69 ? 'TRACK' : 'MOVE', 18, '#ff8445')
+    }
+    const gradient = c.createLinearGradient(0, front - 19, 0, front + 42)
+    gradient.addColorStop(0, '#ff375000')
+    gradient.addColorStop(0.55, '#ff3b3188')
+    gradient.addColorStop(1, '#93102e')
+    c.fillStyle = gradient
+    c.fillRect(0, front - 19, 400, 570 - front)
+    c.beginPath()
+    for (let i = 0; i <= 400; i += 5)
+      c.lineTo(i, front + Math.sin(i * 0.14 + t * 8) * 3 + Math.sin(i * 0.77 + t * 14) * 4)
+    c.strokeStyle = '#ffbe83'
+    c.lineWidth = 2
+    c.stroke()
+    if (g.near) {
+      box(8, 9, 92, 24, '#081530db')
+      label(54, 21, 'CHAIN ×' + g.near, 16, mint)
+    }
+    if (g.boostTime) for (const d of [-1, 1]) line(g.x + d * 13, 433, g.x + d * 31, 540, mint, 5)
   }
   function fx(type, p, k) {
     if (type === 'phase') {
@@ -298,7 +751,8 @@ export function renderer(canvas) {
       line(399, y, 400 - w, y, '#8ac8f66b')
     }
     const { x, y } = g
-    if (!g.mode) {
+    if (g.choice) junction(g, t)
+    else if (!g.mode) {
       if (g.pulseTime > 0) {
         c.globalAlpha = g.pulseTime / 0.55
         c.fillStyle = '#3fffff3a'
@@ -309,70 +763,33 @@ export function renderer(canvas) {
       const end = g.beam?.y ?? 0
       const firing = g.started && g.beam
       if (firing) {
-        for (const [width, col] of [
-          [15, '#32faff18'],
-          [7, '#36fcf988'],
-          [3, mint],
-          [1.25, 'white'],
-        ])
-          line(x, y - 20, x, end, col, width)
-        glow(c, x, end + 19, 45, '#53fffa')
+        beam(x, y - 20, g.beam)
       } else {
         c.setLineDash([4, 7])
         line(x, y - 28, x, end, '#94fffa80', 1.4)
         c.setLineDash([])
       }
-      for (const r of g.rocks) rock(r, t)
-      if (firing) disc(x, end + 21, 3, '#fff')
-    } else if (!fast) {
+      formation(g, t)
+      if (firing) disc(g.beam.x, end + 21, 3, '#fff')
+    } else if (fast) runArt(g, t)
+    else {
       c.setLineDash([6, 12])
       line(x, y - 28, x, 0, '#98ffff48', 1.5)
       c.setLineDash([])
-      for (const f of g.foes) if (f.hp) foe(f)
-      for (const s of g.shots) {
-        const col = s.hostile ? '#ff434e' : mint
-        glow(c, s.x, s.y, 18, col + 'b0')
-        if (s.hostile) {
-          disc(s.x, s.y, 6, col)
-          disc(s.x, s.y, 3.2, '#fff7b8')
-        } else {
-          line(s.x, s.y, s.x, s.y + 14, col, 5)
-          line(s.x, s.y, s.x, s.y + 12, 'white', 2)
-        }
-      }
-    } else {
-      for (const a of g.gates) gate(a)
-      const front = 529 - g.pressure * 94
-      const gradient = c.createLinearGradient(0, front - 28, 0, front + 42)
-      gradient.addColorStop(0, '#ff375000')
-      gradient.addColorStop(0.55, '#ff3b3188')
-      gradient.addColorStop(1, '#93102e')
-      c.fillStyle = gradient
-      c.fillRect(0, front - 28, 400, 570 - front)
-      for (let n = 0; n < 3; n++) {
-        c.beginPath()
-        for (let i = 0; i <= 400; i += 5)
-          c.lineTo(i, front + n * 8 + Math.sin(i * 0.14 + t * 8) * 3 + Math.sin(i * 0.77 + t * 14) * 4)
-        c.strokeStyle = n ? '#ff456f' : '#ffbe83'
-        c.lineWidth = 2
-        c.stroke()
-      }
+      battle(g, t)
     }
-    effects(dt)
+    if (!g.choice) effects(dt)
+    for (let i = 0; i < g.drones; i++) {
+      const p = g.drone(i)
+      drone(c, p.x, p.y)
+    }
     c.translate(x, y)
     c.rotate(clamp((g.tx - x) * 0.003, -0.2, 0.2))
-    glow(c, 0, 21, 44, '#1fbfff85')
     if ((g.invuln > 0 && g.started) || (fast && g.pulseTime > 0)) {
       disc(0, 1, 31, '#56eaff23')
       circle(0, 1, 31, mint, 1.35)
     }
-    for (const i of [-1, 1]) {
-      const dx = i * 10
-      const h = 32 + Math.cos(34 * t) * 3 + (fast ? 23 : 0)
-      poly([dx - 3, 13, dx, h, dx + 3, 13], '#22caffac')
-      glow(c, dx, 17, 15, '#04faff')
-    }
-    if (ship.naturalWidth) c.drawImage(ship, -28, -28, 56, 67.2)
+    vessel(c, g, reduced.matches ? 0 : t)
     c.restore()
   }
   return { draw, resize, fx }

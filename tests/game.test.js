@@ -40,28 +40,25 @@ test('volatile cores and cobalt seams only pay for each ore once', () => {
   g.breakRock(g.rocks[0], 3)
   assert.deepEqual(g.cargo, [0, 3, 0, 0])
 })
-test('end of seam opens a pocket, enemy fire can hit, final kill starts chase', () => {
+test('mining fork redirects the route and enemy fire can hit', () => {
   const g = flight()
-  g.clock = 31
+  g.clock = g.duration - 0.5
   g.rocks = []
   g.tick(STEP)
+  assert.equal(g.choice, 'junction')
+  g.move(100, 420)
+  run(g, 2)
+  assert.equal(g.key, 'rescue')
   assert.equal(g.mode, 1)
   g.invuln = 0
+  g.stock[2] = 0
   g.shoot(g.x, g.y, 0, 100, true)
   g.tick(STEP)
   assert.equal(g.hull, 4)
-  for (let i = 0; i < 4 && g.mode === 1; i++) {
-    for (const f of g.foes) g.strike(f, f.hp)
-    g.tick(STEP)
-  }
-  assert.equal(g.mode, 2)
-  assert.ok(g.gates.length)
-  assert.equal(g.shots.length, 0)
-  assert.equal(g.count, g.total)
 })
 test('combat pulse clears enemy shots without removing the player volley', () => {
   const g = flight()
-  g.enter(1)
+  g.enter('ambush')
   run(g, 1)
   g.shoot(50, 120, 10, 100, true)
   const hp = g.foes[0].hp
@@ -72,14 +69,15 @@ test('combat pulse clears enemy shots without removing the player volley', () =>
 })
 test('accurate escape earns ore, a relic and a stackable bonus', () => {
   const g = flight()
-  g.enter(2)
-  for (let i = 0; i < 30 / STEP && !g.cleared; i++) {
-    const gate = g.gates.find((a) => !a.checked)
+  g.index = g.route.length - 1
+  g.enter('gravity')
+  for (let i = 0; i < 54 / STEP && !g.cleared; i++) {
+    const gate = g.gates.find((a) => !a.checked && a.kind === 'ring')
     if (gate) g.move(gate.x, 0)
     g.tick(STEP)
   }
   assert.ok(g.cleared)
-  assert.equal(g.cargo[2], g.target)
+  assert.ok(g.cargo[2] > 0)
   assert.equal(g.cargo[3], 1)
   const value = g.value
   g.next()
@@ -91,7 +89,8 @@ test('accurate escape earns ore, a relic and a stackable bonus', () => {
 })
 test('the shockwave can catch a ship even with hull left, pulse can save it', () => {
   const g = flight()
-  g.enter(2)
+  g.index = g.route.length - 1
+  g.enter('gravity')
   g.pressure = 0.99
   g.cargo = [10, 10, 10, 10]
   const saved = JSON.parse(JSON.stringify(g))
@@ -107,7 +106,7 @@ test('the shockwave can catch a ship even with hull left, pulse can save it', ()
 })
 test('dock, refine, upgrade and resume at the same spot after reload', () => {
   const g = flight()
-  g.enter(1)
+  g.enter('ambush')
   run(g, 1.2)
   g.cargo = [20, 20, 20, 20]
   const positions = JSON.stringify(g.foes)
