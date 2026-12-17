@@ -1,7 +1,14 @@
+import { merged, mirror, perk } from './builds.js'
 import { clamp, distance } from './campaign.js'
 import { award } from './base.js'
 
 const intro = ['.00.1.0', '1.0200.', '0.100.1', '.0.4010', '210..02', '0.011.0']
+// Opening formations teach mirrored aim, long rail cuts and sentry coverage.
+const formations = {
+  echo: ['.00.00.', '1.101.1', '2.000.2', '0104010', '10.1.01', '0.101.0'],
+  lancer: ['0..0..0', '0.1.1.0', '0001000', '1..4..1', '0.0.0.0', '0101010'],
+  bastion: ['.0.1.0.', '1001001', '.0.2.0.', '1.101.1', '.0.1.0.', '0104010'],
+}
 // A slab is four successive rows. A support releases its own slab only.
 const health = [2, 4, 6, 8, 1, 1, 10, 3, 4, 5, 15, 3, 6]
 export function row(g, y, opening) {
@@ -23,8 +30,9 @@ export function row(g, y, opening) {
     let k,
       linked = false
     if (opening >= 0) {
-      if (intro[opening][i] === '.') continue
-      k = +intro[opening][i]
+      const symbol = (formations[g.build] || intro)[opening][i]
+      if (symbol === '.') continue
+      k = +symbol
     } else {
       const roll = rand()
       const vein = i >= g.seamCol && i <= g.seamCol + 1 + (layer === 1 ? 1 : 0)
@@ -154,7 +162,7 @@ function survey(g, dt, left) {
     g.markWait = (g.markWait ?? 2) - dt
     if (g.markWait > 0 || left < 4) return
     const lanes = [32, 88, 144, 200, 256, 312, 368].filter(
-      (x) => x !== g.lastMark && (g.trial || Math.abs(x - g.x) > 60),
+      (x) => x !== g.lastMark && (g.trial || Math.abs(x - g.x) > (g.build === 'lancer' ? 143 : 60)),
     )
     const x = lanes[Math.floor(g.layout(300 + (g.surveys || 0))() * lanes.length)]
     g.surveys = (g.surveys || 0) + 1
@@ -168,7 +176,10 @@ function survey(g, dt, left) {
     g.markWait = 1.6
     return
   }
-  m.charge = Math.abs(g.x - m.x) < 27 ? m.charge + dt : 0
+  m.charge =
+    Math.abs(g.x - m.x) < 27 || (mirror(g) && perk(g, 0, 0) && Math.abs(400 - g.x - m.x) < 27)
+      ? m.charge + dt
+      : 0
   if (m.charge < 0.58) return
   g.mark = null
   g.markWait = 2.5
@@ -226,7 +237,7 @@ export function mine(g, dt) {
   }
   if (target && g.firing <= 0 && !g.jam) {
     g.firing = 0.18 / (1 + g.levels.rapid * 0.15)
-    const damage = g.beamDamage
+    const damage = g.beamDamage * (merged(g) ? 2 : 1)
     g.breakRock(target, damage)
     const count = (g.levels.split ? 1 : 0) + (g.has(1) ? 1 : 0)
     let n = 0

@@ -1,3 +1,4 @@
+import { builds } from './builds.js'
 import { glow } from './vista.js'
 import { ships } from './base.js'
 const image = (path) => {
@@ -55,7 +56,7 @@ const wings = [
 ]
 export function vessel(c, g, t) {
   const model = g.model
-  const col = g.paint ? paints[g.paint] : ships[model][4]
+  const col = g.paint ? paints[g.paint] : (builds[g.build]?.color ?? ships[model][4])
   const dark = '#0a122d'
   for (const d of [-1, 1]) {
     const h = 31 + Math.cos(34 * t) * 3 + (g.mode === 2 ? 10 : 0) + (g.boostTime ? 21 : 0)
@@ -71,7 +72,7 @@ export function vessel(c, g, t) {
     polygon(c, [d * 10 - 3, 12, d * 10, h, d * 10 + 3, 12], col)
     glow(c, d * 10, 17, 15, col)
   }
-  if (model === 0 && classic.naturalWidth) c.drawImage(classic, -28, -28, 56, 67.2)
+  if (model === 0 && !g.build && classic.naturalWidth) c.drawImage(classic, -28, -28, 56, 67.2)
   else {
     for (const side of [-1, 1]) {
       c.save()
@@ -118,6 +119,29 @@ export function vessel(c, g, t) {
           0.7,
         )
   }
+  if (g.build)
+    for (const d of [-1, 1]) {
+      c.save()
+      c.scale(d, 1)
+      const edge = builds[g.build].color
+      if (g.build === 'echo') {
+        polygon(c, [11, -3, 27, -20, 23, 2, 31, 18, 16, 10], '#492b80', edge, 1.4)
+        polygon(c, [16, 0, 24, -12, 20, 4, 25, 12], '#ecd8ff')
+        polygon(c, [29, -6, 33, 0, 30, 5, 27, 0], edge)
+      } else if (g.build === 'lancer') {
+        polygon(c, [9, -9, 14, -32, 17, -5, 24, 19, 11, 11], '#a54c25', edge)
+        polygon(c, [11, 0, 14, -26, 15, 0], '#fff2ca')
+        polygon(c, [5, 4, 21, 20, 12, 16], edge)
+      } else {
+        polygon(c, [11, -13, 23, -14, 28, -7, 27, 10, 19, 16, 10, 8], '#175262', edge)
+        polygon(c, [13, -10, 22, -10, 25, -4, 22, 7, 13, 6], '#c2e9ee', dark)
+        polygon(c, [14, -3, 22, -3, 20, 4, 15, 4], dark)
+        c.fillStyle = edge
+        c.fillRect(16, -1, 4, 2)
+        c.fillRect(17, -21, 3, 10)
+      }
+      c.restore()
+    }
   if (g.paint || g.equipment.length) {
     glow(c, 0, 2, 17, col + '9a')
     c.strokeStyle = col

@@ -1,3 +1,4 @@
+import { builds, merged, perk } from './builds.js'
 import { glow, random, sky } from './vista.js'
 import { materials, clamp } from './game.js'
 import { carrier, drone, vessel } from './fleet.js'
@@ -590,7 +591,7 @@ export function renderer(canvas) {
         if (f.stolen) crystal(f.x, f.y + 23, f.stolen - 1, 0.65, 0)
       }
     for (const s of g.shots) {
-      const col = s.hostile ? '#ff434e' : mint
+      const col = s.hostile ? '#ff434e' : s.color || mint
       glow(c, s.x, s.y, 16, col + 'b0')
       if (s.kind === 'mine' || s.kind === 'bomb') module(s.x, s.y, s.kind === 'mine' ? 4 : 11, 12)
       else if (s.hostile) {
@@ -785,6 +786,46 @@ export function renderer(canvas) {
     }
     flies = flies.filter((f) => f.t < 1)
   }
+  function rigArt(g, t) {
+    const r = g.rig,
+      col = builds[g.build].color
+    c.save()
+    if (g.build === 'lancer') {
+      for (const b of r.beams) {
+        c.globalAlpha = reduced.matches ? 0.45 : Math.min(1, b.life * 6)
+        box(b.x - b.width, 0, b.width * 2, g.y, col + '45')
+        for (const d of [-1, 1]) line(b.x + d * b.width, 0, b.x + d * b.width, g.y, col, 1.5)
+        beam(b.x, g.y - 25, { x: b.x, y: 0 }, col)
+      }
+      c.globalAlpha = 1
+    }
+    if (g.build !== 'echo') {
+      const x = clamp(g.x, 37, 363),
+        y = Math.min(516, g.y + 46)
+      box(x - 32, y, 64, 6, '#050c20')
+      box(x - 31, y + 1, 62 * r.charge, 4, col)
+      if (r.charge === 1) label(x, y + 14, 'STOP', 12, col)
+    } else if (merged(g)) circle(g.x, g.y, 33, col, 2)
+    for (const p of r.pods) {
+      if (p.flash) beam(p.x, p.y - 12, p.end, col)
+      c.save()
+      c.translate(p.x, p.y)
+      if (g.build === 'echo') {
+        c.globalAlpha = 0.64
+        c.scale(0.78, 0.78)
+        vessel(c, g, reduced.matches ? 0 : t)
+        c.restore()
+        continue
+      }
+      if (g.mode === 2 && !p.guard) box(-46, 0, 92, 86, col + '22')
+      if (!p.guard) circle(0, 0, g.mode === 2 ? 21 : perk(g, 1, 1) ? 45 : 24, col + '95', 1.6)
+      poly([-16, -4, -9, -13, 9, -13, 16, -4, 13, 9, 0, 14, -13, 9], '#142a45', col, 1.6)
+      for (const d of [-1, 1]) box(d * 7 - 2, -19, 4, 18, '#ddfff5')
+      disc(0, 0, 6, r.burst ? '#fff' : p.guard ? '#5b7b8b' : col)
+      c.restore()
+    }
+    c.restore()
+  }
   function draw(g, dt, t) {
     if (!bg.width || !bg.height) return
     c.drawImage(bg, 0, 0, 400, 540)
@@ -852,6 +893,7 @@ export function renderer(canvas) {
         }
       }
     }
+    if (g.build && !g.choice) rigArt(g, t)
     effects(dt)
     if (Math.abs(g.tx - g.x) > 18 && !g.choice) {
       const ty = g.ty - 40

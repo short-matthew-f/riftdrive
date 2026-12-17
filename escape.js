@@ -1,3 +1,4 @@
+import { guard, collector, perk } from './builds.js'
 import { clamp, distance } from './campaign.js'
 
 export const escapeHelp = {
@@ -62,7 +63,7 @@ function gain(g, n) {
   g.event('rush', g.ship)
 }
 function crash(g) {
-  if (g.invuln || g.pulseTime || g.boostTime) return
+  if (g.invuln || g.pulseTime || g.boostTime || guard(g)) return
   g.near = 0
   g.pressure += 0.18
   g.event('crash', g.ship)
@@ -154,7 +155,8 @@ export function chase(g, dt) {
       g.passed++
       const kind = a.kind
       if (kind === 'ring') {
-        if (dx < 30) {
+        if (dx < 30 || collector(g, a.x, 30)) {
+          if (dx >= 30 && g.build === 'echo' && perk(g, 1, 1)) g.repair(1)
           gain(g, 0.4)
           g.loot(2, a)
         } else if (g.key === 'gravity') g.pressure += 0.042

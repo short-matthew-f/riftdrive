@@ -4,6 +4,18 @@
 
 A standalone, offline-capable vector arcade game. The ship faces up and the world scrolls down. Your sector, cargo, upgrades and exact flight position are stored on this device.
 
+## Campaign builds
+
+Choose your build at first launch. Open **Pause → Campaigns** or **Sector chart → Campaigns** to switch. Each build has its own campaign, position, Helix upgrades and backup. Older flights keep their original rules in the Classic slot. Trial records and earned colors follow you between campaigns.
+
+| Build | How to fly | First route choice |
+| --- | --- | --- |
+| Echo | Steer off center to split into two ships. The mirror mines, fires and collects pickups and rings. Only the solid ship takes hits. Start with four hull points. | Rescue or Crystal nests |
+| Lancer | Sweep three lanes to fill the bar. Stop on a target to pierce ore and ships, erase shots or clear debris and charge Boost. Pulse takes two extra seconds to recharge. | Crossfire or Live wires |
+| Bastion | Stay in a lane for 0.85 seconds to plant a turret. Leave it covering that lane while you move. Hold elsewhere to relocate it. Stay close during escape to block an impact. Steering is slower. | Hold the line or Lost shaft |
+
+After sectors 1, 3 and 6, choose one of two permanent upgrades. For example, Bastion can keep two turrets or double the damage of a single gun. View fitted upgrades in **Campaigns**. Changing hulls at Helix keeps your build and all three choices. Reset just that build to try another path.
+
 ## Piloting
 
 During the first 12 seconds of Copper Drift your shield absorbs hits. Earn 14 credits, dock and follow **Try next** to refine your cargo and buy **Beam power**. It doubles the starting beam damage. Get **Cannons** for 22 credits before fighting. The map beside the sound button shows the ten sectors and their unlocks.
@@ -73,7 +85,7 @@ Clear a sector for a relic and a 25% cargo bonus. Continue without docking to bu
 
 ### Saves
 
-Open **Pause → Manage save** or **Sector chart → Manage save**. Choose **Reset game** and confirm to start again. This keeps your sound setting and stores the current campaign as one backup, replacing any previous backup. Choose **Restore** from the same menu to swap campaigns. Clearing site data removes both.
+Open **Pause → Manage save** or **Sector chart → Manage save**. Choose **Reset game** and confirm to start again. This keeps your sound setting and trial records, and stores one backup for the selected build, replacing its previous backup. Choose **Restore** from the same menu to swap campaigns. Clearing site data removes all campaigns and backups.
 
 Saves stay in this browser or installed app under the original `riftdrive-v1` key. An in-progress flight from the first release keeps its board, sector, cargo and upgrades. Its current stretch becomes a short arrival encounter before the expanded route. The game pauses when hidden and after a reload.
 

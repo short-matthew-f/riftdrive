@@ -1,7 +1,8 @@
+import { resetRig, updateRig, mirror, perk } from './builds.js'
 import { routes, itinerary, mission, fork, sectorName, clamp, contracts } from './campaign.js'
 import { supplies, production, install } from './base.js'
 import { row, breakRock, mine } from './mining.js'
-import { startBattle, fight, strike, combatPulse } from './combat.js'
+import { startBattle, fight, strike, combatPulse, damagePart } from './combat.js'
 import { beginEscape, chase, boost } from './escape.js'
 export { pad, clamp, modes, sectorName } from './campaign.js'
 export const STEP = 1 / 120
@@ -29,7 +30,9 @@ export const tech = [
 export const cost = (item, n) =>
   n >= item[5] ? Infinity : Math.round(item[3] * item[4] ** n * (1 + Math.max(0, n - 2) ** 1.45 * 0.28))
 export class Flight {
-  constructor(event = () => {}, rand = Math.random, data = null) {
+  constructor(event = () => {}, rand = Math.random, data = null, build = null) {
+    this.build = build
+    this.perks = []
     this.event = event
     this.rand = rand
     this.levels = Object.fromEntries(tech.map((t) => [t[0], 0]))
@@ -125,7 +128,17 @@ export class Flight {
     return Math.min(30, this.sector - 1)
   }
   get detours() {
-    const base = contracts[this.zone]
+    let base = contracts[this.zone]
+    if (base && this.build) {
+      // Seed the first fork with a job that suits this rig, then vary it by sector.
+      const jobs = ['rescue', 'ambush', 'siege', 'swarm', 'escort']
+      const mines = ['geode', 'circuit', 'ruins', 'mist', 'storm', 'tides', 'frost', 'vault']
+      const offset = ['echo', 'lancer', 'bastion'].indexOf(this.build)
+      base = [jobs, mines].map((pool) => {
+        const open = pool.filter((k) => !this.route.includes(k))
+        return open[(this.zone + offset) % open.length]
+      })
+    }
     const orbit = Math.floor((this.sector - 1) / 10)
     if (!base || !orbit) return base
     const pools = [
@@ -134,7 +147,10 @@ export class Flight {
     ]
     return pools.map((pool, i) => {
       const offers = pool.filter((k) => k !== base[i] && !this.route.includes(k))
-      return offers[(orbit - 1 + this.zone) % offers.length]
+      return offers[
+        (orbit - 1 + this.zone + (this.build === 'bastion' ? 2 : this.build === 'lancer' ? 1 : 0)) %
+          offers.length
+      ]
     })
   }
   get seam() {
@@ -154,11 +170,21 @@ export class Flight {
   }
   get maxHull() {
     if (this.trial?.rule === 2) return 4
-    return 5 + this.levels.hull + (this.model === 3 ? 3 : 0) + Math.floor(this.mastery[this.model] / 2)
+    return (
+      (this.build === 'echo' ? 4 : 5) +
+      this.levels.hull +
+      (this.model === 3 ? 3 : 0) +
+      Math.floor(this.mastery[this.model] / 2)
+    )
   }
   get reload() {
     if (this.trial?.rule === 0) return 4.4
-    return 10 - this.levels.phase * 0.6 + (this.model === 0 ? 0 : 0.8) + (this.power === 2 ? -1.1 : 0)
+    return (
+      (this.build === 'lancer' ? 12 : 10) -
+      this.levels.phase * 0.6 +
+      (this.model === 0 ? 0 : 0.8) +
+      (this.power === 2 ? -1.1 : 0)
+    )
   }
   get retention() {
     return (5 + this.levels.salvage) / 10
@@ -251,6 +277,7 @@ export class Flight {
     this.choice = null
     this.x = this.tx = 200
     this.y = this.ty = 432
+    if (this.build) resetRig(this)
     this.beam = null
     this.sight = null
     this.lock = null
@@ -435,9 +462,15 @@ export class Flight {
   strike(f, d) {
     strike(this, f, d)
   }
+  hitPart(p, d) {
+    damagePart(this, p, d)
+  }
   pulse() {
     if (this.cool > 0 || this.docked || this.cleared || this.choice) return false
     this.pulses++
+    if (this.build === 'bastion' && perk(this, 2, 0)) this.rig.burst = 5
+    const twin = mirror(this) && perk(this, 1, 0)
+    if (twin) this.event('pulse', { x: 400 - this.x, y: this.y })
     if (this.model === 2 && !this.extraCharge) this.extraCharge = true
     else {
       this.extraCharge = false
@@ -451,7 +484,12 @@ export class Flight {
       this.jam = 0
       this.reveal = 4
       for (const r of this.rocks)
-        if (r.y >= 0 && r.y <= this.y && Math.abs(r.x - this.x) < (this.model === 0 ? 87 : 79))
+        if (
+          r.y >= 0 &&
+          r.y <= this.y &&
+          (Math.abs(r.x - this.x) < (this.model === 0 ? 87 : 79) ||
+            (twin && Math.abs(r.x - (400 - this.x)) < 80))
+        )
           this.breakRock(r, Math.ceil((3 + this.beamDamage) * (1 + this.levels.blast * 0.5)))
     } else if (this.mode === 2) {
       this.pressure = Math.max(0, this.pressure - 0.24)
@@ -461,7 +499,17 @@ export class Flight {
         this.lock = null
         this.boost = 1
       }
-    } else combatPulse(this)
+    } else {
+      combatPulse(this)
+      if (twin) {
+        for (const f of this.foes)
+          if (f.hp && f.y > 0 && Math.abs(f.x - (400 - this.x)) < 80) this.strike(f, 3 + this.gunDamage)
+        if (this.mode === 3)
+          for (const p of this.parts)
+            if (Boolean(p.side) !== Boolean(this.bossStage) && Math.abs(p.x - (400 - this.x)) < 80)
+              this.hitPart(p, 3 + this.gunDamage)
+      }
+    }
     return true
   }
   boostRun() {
@@ -542,10 +590,12 @@ export class Flight {
       'reveal',
     ])
       this[k] = Math.max(0, this[k] - dt)
+    const previous = this.x
     const step =
       dt *
       (this.mode === 2 ? 540 : this.model === 2 ? 625 : this.model === 1 ? 380 : 440) *
-      (this.slow ? 0.42 : 1)
+      (this.slow ? 0.42 : 1) *
+      (this.build === 'bastion' ? 0.82 : 1)
     this.x += clamp(this.tx - this.x, -step, step)
     this.y += clamp(this.ty - this.y, -step, step)
     if (this.choice) {
@@ -555,6 +605,7 @@ export class Flight {
     this.clock += dt
     if (this.trial?.rule === 1) this.pull(dt, 55)
     production(this, dt)
+    if (this.build) updateRig(this, dt, previous)
     this.companions(dt)
     if (this.mode === 0) mine(this, dt)
     else if (this.mode === 2) chase(this, dt)

@@ -1,13 +1,19 @@
+import { grant } from '../builds.js'
 // Steer with delayed reactions, upgrade at Helix and log each encounter.
 import { Flight, STEP, tech, cost } from '../game.js'
 let seed = +process.argv[2] || 707
 const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647
 let deaths = 0,
   hits = 0
-const g = new Flight((name) => {
-  if (name === 'hurt') hits++
-  if (name === 'dock' && g.wrecked) deaths++
-}, rand)
+const g = new Flight(
+  (name) => {
+    if (name === 'hurt') hits++
+    if (name === 'dock' && g.wrecked) deaths++
+  },
+  rand,
+  null,
+  process.argv[3],
+)
 let next = 0,
   start = 0
 function upgrade() {
@@ -32,6 +38,7 @@ while (g.sector <= 20 && g.time < 10000) {
   if (g.mode === 3 && !g.clock && !g.docked && g.hull < g.maxHull) g.dock()
   if (g.docked) upgrade()
   if (g.cleared) {
+    grant(g, Number(process.argv[4] || 0))
     console.log(
       g.sector,
       g.name,

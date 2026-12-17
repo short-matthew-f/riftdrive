@@ -1,3 +1,5 @@
+import { builds, tiers, grant } from './builds.js'
+import { demo } from './demo.js'
 import { newTrial, kits, challenge, daily, briefing, score, medals, finishTrial } from './trials.js'
 import { vessel } from './fleet.js'
 import { routes } from './campaign.js'
@@ -23,6 +25,9 @@ let muted = saved?.muted ?? false,
   audio,
   lastTone = 0
 const campaign = new Flight(event, Math.random, saved?.game)
+// Classic is a separate slot for flights created before selectable builds.
+const parked = saved?.parked ?? {}
+const active = campaign.build || (saved?.game ? 'classic' : null)
 let g = saved?.trial ? new Flight(event, Math.random, saved.trial) : campaign
 function trials(spec = challenge(campaign.zone), kit = 0) {
   const current = g.trial
@@ -203,12 +208,19 @@ const set = (id, str) => {
   if ($(id).textContent !== String(str)) $(id).textContent = str
 }
 function save() {
-  if (switching) return
+  if (switching || !active) return
   try {
     if ((JSON.parse(localStorage.getItem(key))?.epoch || 0) !== epoch) return
     localStorage.setItem(
       key,
-      JSON.stringify({ muted, game: campaign, trial: g.trial ? g : null, backup: saved?.backup, epoch }),
+      JSON.stringify({
+        muted,
+        game: campaign,
+        trial: g.trial ? g : null,
+        parked,
+        backup: saved?.backup,
+        epoch,
+      }),
     )
   } catch {}
 }
@@ -225,32 +237,173 @@ window.addEventListener('storage', (e) => {
     location.reload()
   }
 })
+function switchBuild(id) {
+  if (id === active) return leaveMenu()
+  const slots = { ...parked }
+  if (active) slots[active] = { game: campaign, backup: saved?.backup }
+  const target = slots[id] ?? { game: new Flight(undefined, undefined, null, id) }
+  delete slots[id]
+  writeSlot(target.game, target.backup, slots)
+}
 function replaceFlight(restore) {
+  writeSlot(restore ? saved.backup : new Flight(undefined, undefined, null, g.build), g, parked)
+}
+function writeSlot(game, backup, slots) {
   try {
     if ((JSON.parse(localStorage.getItem(key))?.epoch || 0) !== epoch) throw Error()
-    const game = restore ? saved.backup : new Flight()
-    localStorage.setItem(key, JSON.stringify({ muted, game, backup: g, epoch: epoch + 1 }))
+    // Trials use fixed loaners, so personal records follow the player.
+    game.records = campaign.records
+    localStorage.setItem(key, JSON.stringify({ muted, game, backup, parked: slots, epoch: epoch + 1 }))
   } catch {
     modal(
       'Save unavailable',
       'Flight unchanged',
       '<p>Check available browser storage and reload before trying again.</p>',
-      [['Back', settings]],
+      [['Back', active ? settings : () => buildMenu()]],
     )
     return
   }
   switching = true
   location.reload()
 }
+function lesson(id, perks) {
+  return id === 'lancer' && perks[0] === 0
+    ? 'Sweep two lanes. Stop to fire through the column.'
+    : builds[id].lesson
+}
+function buildMenu(id = campaign.build || 'echo') {
+  const b = builds[id]
+  const slot = id === active ? campaign : parked[id]?.game
+  const owned = slot?.perks || []
+  const next = tiers[owned.length]
+  const actions = [
+    [
+      id === active ? 'Back to ' + b.name : slot ? 'Resume ' + b.name : 'Start ' + b.name,
+      () => switchBuild(id),
+    ],
+  ]
+  if (parked.classic)
+    actions.push([
+      'Resume Classic • Sector ' + pad(parked.classic.game.sector),
+      () => switchBuild('classic'),
+    ])
+  if (active && id !== active)
+    actions.push([active === 'classic' ? 'Back to Classic' : 'Back to ' + builds[active].name, leaveMenu])
+  modal(
+    active ? 'Campaigns / Saved separately' : 'Riftdrive / New campaign',
+    'Choose your build',
+    '<div class="loans builds">' +
+      Object.entries(builds)
+        .map(([k, v]) => {
+          const entry = k === active ? campaign : parked[k]?.game
+          return (
+            '<button data-build="' +
+            k +
+            '" style="--accent:' +
+            v.color +
+            '" aria-pressed="' +
+            (id === k) +
+            '"><canvas width="156" height="132"></canvas>' +
+            v.name +
+            '<small>' +
+            (k === active ? 'Active' : entry ? 'Sector ' + pad(entry.sector) : 'New') +
+            '</small></button>'
+          )
+        })
+        .join('') +
+      '</div><div class="demo" style="--accent:' +
+      b.color +
+      '"><canvas id="demo" width="640" height="222" aria-label="' +
+      b.style +
+      '"></canvas><strong>' +
+      b.style +
+      '</strong></div><p class="lesson">' +
+      lesson(id, owned) +
+      '</p><p class="kitNote">' +
+      b.tip +
+      '</p><p class="prize">' +
+      b.cost +
+      ' • ' +
+      (next ? 'Upgrade after sector ' + pad(next) : 'Fully upgraded') +
+      '</p>' +
+      (owned.length ? '<button id="fitted">View fitted upgrades • ' + owned.length + ' / 3</button>' : ''),
+    actions,
+  )
+  for (const el of $('info').querySelectorAll('[data-build]')) {
+    const build = el.dataset.build,
+      c = el.querySelector('canvas').getContext('2d')
+    c.translate(78, 64)
+    c.scale(1.7, 1.7)
+    vessel(c, { model: 0, build, equipment: [], mode: 0 }, 0)
+    el.onclick = () => {
+      tone(430, 960)
+      buildMenu(build)
+    }
+  }
+  if (owned.length)
+    $('fitted').onclick = () =>
+      modal(
+        b.name + ' / Sector ' + pad(slot.sector),
+        'Fitted upgrades',
+        owned
+          .map((n, i) => '<p><b>' + b.upgrades[i][n][0] + '</b><br>' + b.upgrades[i][n][1] + '</p>')
+          .join(''),
+        [['Back', () => buildMenu(id)]],
+      )
+  $('demo').dataset.id = id
+  demo($('demo'), reduced.matches ? 1.1 : 0)
+}
+function upgradeBuild() {
+  const b = builds[g.build],
+    options = b.upgrades[g.perks.length]
+  modal(
+    'Sector ' + pad(g.sector) + ' cleared / ' + b.name,
+    'Evolve your build',
+    '<p>Choose one permanent upgrade for this campaign. It travels with you on every ship.</p><div class="mods">' +
+      options
+        .map(
+          ([name, desc], i) =>
+            '<button data-mod="' +
+            i +
+            '"><b style="color:' +
+            b.color +
+            '">' +
+            name +
+            '</b><span>' +
+            desc +
+            '</span></button>',
+        )
+        .join('') +
+      '</div>',
+    [['Back to results', complete]],
+  )
+  for (const el of $('info').querySelectorAll('[data-mod]'))
+    el.onclick = () => {
+      const side = Number(el.dataset.mod)
+      modal(b.name + ' / Permanent upgrade', options[side][0], '<p>' + options[side][1] + '</p>', [
+        [
+          'Fit ' + options[side][0],
+          () => {
+            if (grant(g, side)) {
+              save()
+              feedback(16)
+            }
+            complete()
+          },
+        ],
+        ['Compare upgrades', upgradeBuild],
+      ])
+    }
+}
 function confirmFlight(restore) {
   const target = restore ? 'sector ' + pad(saved.backup.sector) : 'sector 01'
   modal(
     'Save management',
-    restore ? 'Restore previous flight?' : 'Reset this game?',
+    restore ? 'Restore previous flight?' : 'Reset ' + (builds[g.build]?.name || 'Classic') + '?',
     '<p>' +
       (restore
         ? 'Swap this game with your previous save.'
-        : 'Start again with one ship, 1 damage and no upgrades.') +
+        : 'Restart this build with 1 damage and no upgrades. Other campaigns and trial records stay safe.') +
       '</p><p>Your current sector ' +
       pad(g.sector) +
       ' flight will become the backup on this device. This replaces any earlier backup.</p>',
@@ -269,6 +422,7 @@ function settings() {
         if (!g.docked) pause()
       },
     ],
+    ['Campaigns', () => buildMenu()],
     ['Reset game', () => confirmFlight(false)],
   ]
   if (saved?.backup)
@@ -300,6 +454,7 @@ function atlas() {
   modal('Current sector ' + pad(g.sector) + ' / ' + g.name, 'Sector chart', chart(g, g.zone), [
     [g.docked ? 'Back to Helix' : g.started ? 'Resume' : 'Back to ship', resume],
     ['Rift trials', () => trials()],
+    ['Campaigns', () => buildMenu()],
     ['Manage save', settings],
   ])
   $('info').onclick = (e) => {
@@ -390,6 +545,13 @@ function event(type, p, k, count = 1) {
       if (!reduced.matches)
         $('arena').animate([{ boxShadow: '0 0 30px #fc355b' }, { boxShadow: 'none' }], { duration: 390 })
       tone(130, 36, 0.32, 0.068, 'sawtooth')
+      break
+    case 'rail':
+      tone(840, 85, 0.25, 0.05, 'triangle')
+      feedback(7)
+      break
+    case 'deploy':
+      tone(270, 620, 0.13, 0.044, 'triangle')
       break
     case 'pulse':
       feedback(12)
@@ -495,6 +657,21 @@ let oldHull = '',
   phaseText = '',
   oldRoute = ''
 function goal() {
+  if (g.build && !g.choice && g.clock < 4.5 && g.mode !== 3 && !g.mark) {
+    if (g.mode === 0 && (!training() || g.credits + g.value < 14)) return lesson(g.build, g.perks)
+    if (g.mode === 1)
+      return {
+        echo: 'Your twin fires and collects pickups across the center.',
+        lancer: 'Stop with a full rail to pierce ships and enemy fire.',
+        bastion: 'Plant a turret to catch incoming fire and cover a lane.',
+      }[g.build]
+    if (g.mode === 2)
+      return {
+        echo: 'Your twin can collect rings. Only dodge with your ship.',
+        lancer: 'Stop to blast debris and gain Boost.',
+        bastion: 'Stay near a charged turret to block an impact.',
+      }[g.build]
+  }
   if (!g.choice && g.mode === 0 && g.mark)
     return 'Hold the gold lane • ' + (g.trial ? '+100 points' : '+35 credits and a shortcut')
   if (g.trial && g.mode === 0) return 'Mine ore • Follow the gold survey targets'
@@ -576,7 +753,7 @@ function hud() {
 
   set(
     'sector',
-    (g.trial ? 'Trial ' : 'Sector ') +
+    (g.trial ? 'Trial ' : g.build ? builds[g.build].name + ' • ' : 'Sector ') +
       pad(g.sector) +
       '   /   ' +
       (g.intro ? 'Arrival' : pad(g.index + 1) + ' of ' + pad(g.trial ? 3 : Math.max(8, g.route.length))),
@@ -705,12 +882,17 @@ function pause() {
       g.gunDamage +
       ' shot • ' +
       g.stock[0] +
-      ' armor</p><p>Dock to craft, repair and upgrade. Your position is saved.</p>',
+      ' armor</p><p>' +
+      (g.build
+        ? builds[g.build].name + ' • ' + lesson(g.build, g.perks)
+        : 'Dock to craft, repair and upgrade. Your position is saved.') +
+      '</p>',
     [
       [g.started ? 'Resume' : 'Back to ship', resume],
       ['Dock at Helix', () => g.dock()],
       ['Flight guide', () => guide(0)],
       ['Rift trials', () => trials()],
+      ['Campaigns', () => buildMenu()],
       ['Manage save', settings],
     ],
   )
@@ -792,6 +974,11 @@ function bossBrief() {
   art.preview(document.querySelector('.bossArt'), g)
 }
 function complete() {
+  const upgrade = g.build && tiers[g.perks.length] === g.sector
+  const last =
+    g.build && g.perks.length && tiers[g.perks.length - 1] === g.sector
+      ? builds[g.build].upgrades[g.perks.length - 1][g.perks.at(-1)][0]
+      : null
   signal([392, 494, 587, 784, 988, 1175])
   feedback(20)
   modal(
@@ -814,26 +1001,34 @@ function complete() {
       (g.sector < 10
         ? 'Sector ' + pad(g.sector + 1) + ' opens • ' + milestones[g.sector]
         : 'Next orbit • ' + pad(g.sector + 1)) +
-      '</p><p>Dock to spend cargo or continue to keep your streak.</p>',
-    [
-      ['Dock at Helix', () => g.dock()],
-      ['Replay • 90-second trial', () => trials()],
-      [
-        'Continue to sector ' + pad(g.sector + 1),
-        () => {
-          g.next()
-          art.fx('phase')
-          resize()
-          hud()
-          resume()
-          save()
-        },
-      ],
-    ],
+      '</p><p>' +
+      (upgrade
+        ? 'Your ' + builds[g.build].name + ' upgrade is ready.'
+        : last
+          ? last + ' fitted aboard every ship.'
+          : 'Dock to spend cargo or continue to keep your streak.') +
+      '</p>',
+    upgrade
+      ? [['Choose ' + builds[g.build].name + ' upgrade', upgradeBuild]]
+      : [
+          ['Dock at Helix', () => g.dock()],
+          ['Replay • 90-second trial', () => trials()],
+          [
+            'Continue to sector ' + pad(g.sector + 1),
+            () => {
+              g.next()
+              art.fx('phase')
+              resize()
+              hud()
+              resume()
+              save()
+            },
+          ],
+        ],
   )
 }
 const pauseIcon = $('pause').innerHTML
-const dock = stationUI(g, save, (purchase) => {
+const dock = stationUI(campaign, save, (purchase) => {
   sound()
   feedback()
   if (purchase) {
@@ -912,6 +1107,7 @@ $('pulse').onpointerdown = (e) => {
 }
 dialog.oncancel = (e) => {
   e.preventDefault()
+  if (!active) return
   if (g.cleared || (g.trial && g.docked) || (g.zone === 4 && g.started && !g.toolChosen && !g.docked))
     return
   dialog.close()
@@ -1054,6 +1250,8 @@ function frame(now) {
     }
     hud()
   }
+  const preview = dialog.open && $('demo')
+  if (preview && !reduced.matches) demo(preview, now / 1000)
   if (g.docked && !g.trial && now - lastDraw > 48) {
     dock.redraw(now / 1000)
     lastDraw = now
@@ -1065,7 +1263,8 @@ function frame(now) {
   requestAnimationFrame(frame)
 }
 volume()
-if (g.trial) {
+if (!active) buildMenu()
+else if (g.trial) {
   prepareScreen()
   if (g.cleared || g.docked) trialResult()
   else trialPause()

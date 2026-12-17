@@ -1,3 +1,4 @@
+import { merged, collector, perk } from './builds.js'
 import { clamp, distance } from './campaign.js'
 import { award } from './base.js'
 export const roles = [
@@ -243,7 +244,7 @@ function boss(g, dt) {
     g.beam = Math.abs(x - g.x) < 44 ? { x, y } : null
     if (g.beam && g.firing <= 0) {
       g.firing = 0.17 / (1 + g.levels.rapid * 0.13)
-      damagePart(g, core, g.beamDamage)
+      damagePart(g, core, g.beamDamage * (merged(g) ? 2 : 1))
     }
     if (!core.hp) {
       g.duplicate = g.owned.includes(g.zone % 8)
@@ -315,7 +316,7 @@ function boss(g, dt) {
       ][g.zone % 5],
     )
 }
-function damagePart(g, f, d) {
+export function damagePart(g, f, d) {
   if (!f.hp) return
   f.hp = Math.max(0, f.hp - d)
   f.flash = 0.08
@@ -344,6 +345,15 @@ function bullets(g, dt) {
     }
     if (s.dead) continue
     if (s.hostile) {
+      if (g.build === 'bastion') {
+        const turret = g.rig.pods.find((p) => !p.guard && distance(p, s) < (perk(g, 1, 1) ? 45 : 24))
+        if (turret) {
+          turret.guard = 2.4
+          s.dead = true
+          g.event('blast', s)
+          continue
+        }
+      }
       if (g.protect && g.ally.hp && distance(s, g.ally) < 21) {
         g.ally.hp--
         s.dead = true
@@ -381,11 +391,11 @@ function bullets(g, dt) {
       const f = g.foes.find((a) => a.hp && distance(a, s) < 22)
       if (f) {
         s.dead = true
-        strike(g, f, g.gunDamage)
+        strike(g, f, g.gunDamage * (s.force || 1))
       } else if (g.mode === 3) {
         const wing = g.parts.find((p) => p.side && p.hp && distance(p, s) < 36)
         if (wing) {
-          damagePart(g, wing, g.gunDamage)
+          damagePart(g, wing, g.gunDamage * (s.force || 1))
           s.dead = true
         }
       }
@@ -448,7 +458,10 @@ export function fight(g, dt) {
   }
   g.pickups = g.pickups.filter((p) => {
     p.y += dt * 92
-    if (distance(p, g.ship) >= 36) return p.y < 550
+    if (distance(p, g.ship) >= 36) {
+      if (Math.abs(p.y - g.y) >= 30 || !collector(g, p.x, 32)) return p.y < 550
+      if (g.build === 'echo' && perk(g, 1, 1)) g.repair(1)
+    }
     if (p.type === 'pulse') {
       g.cool = 0
       g.event('message', 'Pulse recharged')
@@ -469,6 +482,7 @@ export function fight(g, dt) {
   if (g.firing <= 0 && !(g.mode === 3 && g.bossStage)) {
     g.firing = 0.21 / (1 + g.levels.fire * 0.12)
     g.shoot(g.x, g.y - 18, 0, -590, false)
+    if (merged(g)) g.shots.at(-1).force = 2
     if (g.model === 5)
       for (const side of [-1, 1])
         g.shoot(g.x + side * 16, g.y - 7, side * (78 + 66 * Math.sin(g.time * 5)), -540, false)
