@@ -1,3 +1,4 @@
+import { suggestion } from './progress.js'
 import { materials, tech, categories, cost, pad } from './game.js'
 import {
   ships,
@@ -53,8 +54,10 @@ export function stationUI(g, save, sound) {
     el.onclick = () => {
       const result = call()
       if (result !== false) {
-        sound()
+        sound(result)
         show(result)
+        if (result)
+          $('report').animate?.([{ color: '#ffd977', opacity: 0.45 }, { opacity: 1 }], { duration: 510 })
       }
     }
     parent.append(el)
@@ -117,7 +120,7 @@ export function stationUI(g, save, sound) {
         ? recipes[g.jobs[0].id][0] + ' • ' + Math.ceil(g.jobs[0].left / (1 + 0.35 * g.factories[0])) + 's'
         : 'Craft before refining',
       ships[g.model][0] + ' • ' + g.fleet.length + '/8',
-      g.owned.length + ' finds • ' + g.equipment.length + '/2 fitted',
+      g.owned.length + ' finds • ' + g.equipment.length + '/' + g.slots + ' fitted',
       g.fragments + ' machine parts',
       g.name + ' • ' + pad(g.sector),
     ]
@@ -153,7 +156,14 @@ export function stationUI(g, save, sound) {
           g.credits >= p,
           () => {
             g.buy(t)
-            return t[1] + ' upgraded • Level ' + (n + 1)
+            return [0, 4].includes(tech.indexOf(t))
+              ? t[1] +
+                  ' • ' +
+                  ((t[0] === 'laser' ? g.beamDamage : g.gunDamage) - 1) +
+                  ' → ' +
+                  (t[0] === 'laser' ? g.beamDamage : g.gunDamage) +
+                  ' damage'
+              : t[1] + ' upgraded • Level ' + (n + 1)
           },
           'LV ' + n,
         )
@@ -294,8 +304,8 @@ export function stationUI(g, save, sound) {
           return item(
             name,
             desc,
-            !owned ? 'LOCKED' : has ? 'REMOVE' : g.equipment.length === 2 ? 'FULL' : 'FIT',
-            owned && (has || g.equipment.length < 2),
+            !owned ? 'LOCKED' : has ? 'REMOVE' : g.equipment.length === g.slots ? 'FULL' : 'FIT',
+            owned && (has || g.equipment.length < g.slots),
             () => {
               equip(g, id)
               return name + (has ? ' removed' : ' fitted')
@@ -350,8 +360,10 @@ export function stationUI(g, save, sound) {
   function navigation() {
     tabs(['Route', 'Reactor', 'Tools'])
     if (tab === 0) {
+      const route = g.route.slice()
+      if (route.length === 7) route.splice(g.zone === 4 ? 2 : 1, 0, null)
       note(
-        g.route
+        route
           .map(
             (k, i) =>
               '<div class="job ' +
@@ -359,9 +371,17 @@ export function stationUI(g, save, sound) {
               '">' +
               pad(i + 1) +
               ' &nbsp; ' +
-              (k === 'boss' ? g.flagship : mission(k)[2]) +
+              (!k ? 'Route choice' : k === 'boss' ? g.flagship : mission(k)[2]) +
               '<b>' +
-              (g.index === i ? 'NOW' : i < g.index ? '✓' : mission(k)[1] ? mission(k)[1] + 's' : 'BOSS') +
+              (g.index === i
+                ? 'NOW'
+                : i < g.index
+                  ? '✓'
+                  : !k
+                    ? '?'
+                    : mission(k)[1]
+                      ? mission(k)[1] + 's'
+                      : 'BOSS') +
               '</b></div>',
           )
           .join(''),
@@ -413,9 +433,9 @@ export function stationUI(g, save, sound) {
       message ||
       [
         g.maxHull + ' hull • ' + g.beamDamage + ' beam • ' + g.gunDamage + ' shot',
-        g.jobs.length + ' / ' + (2 + g.factories[1]) + ' queued • Runs in flight',
+        g.jobs.length + ' / ' + g.queueLimit + ' queued • Runs in flight',
         g.fleet.length + ' built • ' + ships[g.model][0] + ' active',
-        g.equipment.length + '/2 fitted • ' + g.fragments + ' parts',
+        g.equipment.length + '/' + g.slots + ' fitted • ' + g.fragments + ' parts',
         'Trade before refining • ' + g.delivered + ' filled',
         'Sector ' + pad(g.sector) + ' • ' + g.name,
       ][section] ||
@@ -438,6 +458,28 @@ export function stationUI(g, save, sound) {
     $('zone').textContent = 'Refinery  ×' + g.mult.toFixed(2)
     menu.replaceChildren()
     ;[overview, systems, production, hangar, equipment, exchange, navigation][section + 1]()
+    const hint = suggestion(g)
+    const cta = $('suggest')
+    cta.hidden = section !== -1
+    cta.disabled = hint.section == null && !hint.refine
+    cta.innerHTML =
+      '<small>' +
+      (cta.disabled ? 'Flight plan' : 'Try next') +
+      '</small><span>' +
+      hint.title +
+      '</span>' +
+      (cta.disabled ? '' : '›')
+    cta.onclick = () => {
+      if (hint.refine) return $('refine').click()
+      section = hint.section
+      inspect = hint.ship ?? g.model
+      tab = hint.tab || 0
+      sound()
+      show()
+    }
+    if (section === hint.section && tab === (hint.tab || 0) && (section !== 2 || inspect === hint.ship))
+      menu.querySelectorAll('#tech button')[hint.row]?.classList.add('recommended')
+    if (hint.refine && section === -1) $('refine').classList.add('recommended')
     $('launch').textContent = (g.value ? 'Refine & launch' : 'Launch') + ' / ' + g.current[2] + ' →'
     redraw(0)
     save()

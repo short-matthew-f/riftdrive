@@ -62,7 +62,14 @@ export function spawn(g, group) {
   for (const [i, kind] of kinds.entries()) {
     if (g.foes.length >= 10) break
     if (g.offline && kind === 4) continue
-    const max = Math.ceil(armor[kind] * power * (g.offline ? 0.8 : 1))
+    // From Furnace Belt on, introduce one marked ace at a time.
+    const ace =
+      !group &&
+      g.sector >= 3 &&
+      step % (g.sector < 6 ? 3 : 2) === 1 &&
+      i === 0 &&
+      !g.foes.some((a) => a.ace)
+    const max = Math.ceil(armor[kind] * power * (g.offline ? 0.8 : 1) * (ace ? 2 : 1))
     const offset = i - (kinds.length - 1) / 2
     const base = 200 + offset * Math.min(94, 328 / kinds.length)
     g.foes.push({
@@ -71,6 +78,7 @@ export function spawn(g, group) {
       y: -40 - i * 22,
       kind,
       hp: max,
+      ace,
       max,
       age: 0,
       phase: i * 2,
@@ -79,11 +87,12 @@ export function spawn(g, group) {
       dir,
       angle: (i * 2 * Math.PI) / kinds.length,
       alt: shape === 0 ? 180 - Math.abs(offset) * 36 : 70 + (i % 2) * 81,
-      fire: 1.65 + i * 0.48,
+      fire: ace ? 0.96 : Math.max(1.08, 2.14 - g.depth * 0.15) + i * 0.39,
       shield: 0,
     })
   }
-  g.reinforce = Math.max(4.8, 7.7 - 0.16 * g.depth)
+  g.reinforce = Math.max(4.5, 8.3 - 0.36 * g.depth)
+  g.emptyTime = 0
 }
 export function startBattle(g) {
   g.foes = []
@@ -165,7 +174,7 @@ function fire(g, f, dt) {
   if (f.fire > 0) return
   const target = g.protect && g.ally.hp && [2, 7, 9].includes(k) ? g.ally : g.ship
   f.fire = Math.max(1.8, 3.05 - g.depth * 0.105) + g.rand() * 0.6
-  const speed = 132 + Math.min(74, g.depth * 6)
+  const speed = 112 + Math.min(98, g.depth * 10)
   if (k === 3) {
     g.lasers.push({ x: f.lock, time: 0.22 })
     if (Math.abs(g.x - f.lock) < 19) g.hurt()
@@ -181,6 +190,7 @@ function fire(g, f, dt) {
   } else if (k === 9) round(g, f.x, f.y, 0, 65, 'mine')
   else if (k === 2) aim(g, f, target, 0, 105, 'bomb')
   else if (!f.diving) aim(g, f, target, 0, speed, k === 8 ? 'hook' : k === 7 ? 'steal' : 'bolt')
+  if (f.ace && !f.diving) aim(g, f, g.ship, g.sector >= 8 ? 2 : 1, speed * 0.8)
   g.event('enemy', f)
 }
 export function strike(g, f, d) {
@@ -193,6 +203,10 @@ export function strike(g, f, d) {
   }
   g.kills++
   g.killsTotal++
+  if (f.ace) {
+    g.bonus += 85
+    g.event('message', 'Ace down • +85 credits')
+  }
   if (f.kind === 4) for (const a of g.foes) a.shield = 0
   if (f.stolen) g.loot(f.stolen - 1, f, 1)
   g.loot([4, 6, 7].includes(f.kind) ? 3 : f.kind === 5 ? 0 : 1, f)
@@ -231,6 +245,7 @@ function boss(g, dt) {
       damagePart(g, core, g.beamDamage)
     }
     if (!core.hp) {
+      g.duplicate = g.owned.includes(g.zone % 8)
       award(g, g.zone % 8)
       g.finishPart()
       return
@@ -248,7 +263,7 @@ function boss(g, dt) {
   g.bossShot -= dt
   if (g.bossShot <= 0) {
     g.bossShot = exposed ? 2.6 : 2.15
-    const speed = 120 + g.zone * 8
+    const speed = 110 + Math.min(100, g.depth * 9)
     switch (g.zone) {
       case 0:
         aim(g, core, g.ship, 2, speed)
@@ -394,7 +409,13 @@ export function fight(g, dt) {
       g.finishPart()
       return
     }
-    if ((g.reinforce <= 0 && g.foes.length < 5) || !g.foes.length) spawn(g)
+    if (!g.foes.length) g.emptyTime = (g.emptyTime || 0) + dt
+    if (
+      g.foes.length
+        ? g.reinforce <= 0 && g.foes.length < 5
+        : g.emptyTime >= Math.max(0.45, 1.15 - 0.09 * g.depth)
+    )
+      spawn(g)
     if (g.protect && g.key === 'escort') g.ally.x = 200 + Math.sin(g.clock * 0.7) * 112
     if (g.key === 'rescue') {
       g.podTimer -= dt

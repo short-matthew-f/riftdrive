@@ -742,3 +742,206 @@ dialog h2 {
   text-align: center;
   white-space: nowrap;
 }
+/* Flight controls and station guidance */
+h1 {
+  width: 54cqw;
+}
+button.icon {
+  width: 11.45cqw;
+  height: 11.45cqw;
+  flex-shrink: 0;
+}
+button {
+  transition:
+    transform 0.09s ease-out,
+    filter 0.14s;
+}
+button:enabled:active {
+  transform: scale(0.958);
+  filter: brightness(1.24);
+}
+#pulse:disabled {
+  background: linear-gradient(90deg, #1c5368 var(--charge), #142440 var(--charge));
+  color: #e1fcff;
+}
+#dock.available,
+#tech .recommended,
+#refine.recommended {
+  border-color: #ffd28a;
+  box-shadow:
+    inset 0 0 0 1px #ffdb82,
+    0 0 13px #ffa44c39;
+}
+#dock.available {
+  color: #ffdf9b;
+  background: linear-gradient(125deg, #59382f, #332138);
+}
+#suggest {
+  justify-content: space-between;
+  background: linear-gradient(118deg, #113952, #112443);
+  color: #74fff4;
+  font-size: 4.25cqw;
+  letter-spacing: 0.025em;
+  border: 1px solid #31828f;
+  padding: 0 3cqw;
+  min-height: 10.6cqw;
+}
+#suggest small {
+  font: 700 2.55cqw DM;
+  color: #badef8;
+  letter-spacing: 0.1em;
+}
+#suggest:disabled {
+  cursor: default;
+  color: #cfeaff;
+}
+#suggest span {
+  flex: 1;
+  text-align: left;
+  margin-left: 1.2cqw;
+}
+#station #report {
+  line-height: 1.15;
+}
+#station {
+  gap: 1.35cqw;
+}
+#banner {
+  top: 28%;
+  padding: 5cqw 3cqw;
+  background: linear-gradient(100deg, #081327ef, #0d2443fa, #081327ef);
+  border-block: 1px solid var(--signal);
+}
+#banner small {
+  letter-spacing: 0.1em;
+  color: #fce3a7;
+  margin-bottom: 2cqw;
+  font-size: 3.2cqw;
+}
+#banner strong {
+  font-size: 8cqw;
+}
+#banner span {
+  font-size: 3.65cqw;
+  margin-top: 2cqw;
+}
+#yield {
+  position: absolute;
+  bottom: 10%;
+  left: 62%;
+  font: 700 5cqw Barlow;
+  color: #ffe7a4;
+  text-shadow: 0 2px 4px #020819;
+  pointer-events: none;
+}
+#cargo,
+#credits {
+  display: inline-block;
+}
+#goal {
+  color: #e1f6ff;
+}
+#toast {
+  max-width: 97%;
+  white-space: normal;
+  width: max-content;
+}
+#options .danger {
+  background: #582438;
+  border-color: #ff8fa4;
+  color: #ffdbdf;
+}
+.chart {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.4cqw;
+}
+.chart button {
+  border-radius: 1.7cqw;
+  min-height: 12cqw;
+  background: #142540;
+  text-align: left;
+  font-size: 3.7cqw;
+  color: var(--tint);
+  letter-spacing: 0;
+  justify-content: flex-start;
+  gap: 1.35cqw;
+  padding: 1cqw 1.5cqw;
+}
+.chart span {
+  flex: 1;
+  color: white;
+}
+.chart small {
+  font: 500 2.6cqw DM;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #b6d4f2;
+}
+.chart i {
+  font-style: normal;
+}
+.chart [aria-pressed='true'] {
+  background: #203e58;
+  border-color: var(--tint);
+}
+.intel,
+.prize {
+  margin-top: 3cqw;
+  color: #b4dcff;
+  font-size: 3.45cqw;
+}
+.intel b,
+.prize {
+  color: #ffdd94;
+}
+dialog {
+  background: radial-gradient(circle at 30% -20%, #1c4161, #0d1b34 55%);
+  border-color: #486689;
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open],
+  #console > div,
+  #toast:not([hidden]) {
+    animation: arrive 0.2s ease-out;
+  }
+  #dock.available,
+  .recommended {
+    animation: beacon 2s ease-in-out infinite;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0.35;
+      scale: 0.985;
+    }
+  }
+  @keyframes beacon {
+    50% {
+      filter: brightness(1.18);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button {
+    transition: none;
+  }
+}
+.bossArt {
+  height: 27cqw;
+  margin: 0 0 3cqw;
+  filter: drop-shadow(0 0 10px #fd4f6044);
+}
+.results {
+  display: flex;
+  justify-content: space-evenly;
+  margin: 2cqw 0 5cqw;
+}
+.results span {
+  display: grid;
+  gap: 1cqw;
+  font-size: 3.2cqw;
+}
+.results b {
+  font: 700 7cqw Barlow;
+  color: var(--aqua);
+}

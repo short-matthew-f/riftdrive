@@ -97,6 +97,15 @@ export class Flight {
     }
     this.startSector()
   }
+  get slots() {
+    return this.sector >= 10 ? 3 : 2
+  }
+  get droneLimit() {
+    return this.sector >= 9 ? 4 : 3
+  }
+  get queueLimit() {
+    return 2 + this.factories[1] + Number(this.sector >= 7)
+  }
   get zone() {
     return (this.sector - 1) % 10
   }
@@ -195,6 +204,9 @@ export class Flight {
     this.reward = ''
     this.sealed = false
     this.rescued = 0
+    this.startMined = this.mined
+    this.startKills = this.killsTotal
+    this.bestChain = 0
     this.enter(this.route[0])
   }
   enter(key) {
@@ -217,13 +229,13 @@ export class Flight {
     this.parts = []
     this.lasers = []
     this.pickups = []
-    this.invuln = 1.6
+    this.invuln = this.sector === 1 && key === 'harvest' ? 12 : 1.6
     this.pressure = this.heat = this.jam = this.slow = this.reveal = this.boostTime = 0
     this.dark = this.hot = this.protect = false
     this.firing = this.cool = this.wait = this.pulseTime = this.rows = this.keys = 0
     this.extraCharge = false
     if (mode === 0) {
-      this.speed = 46 + Math.min(31, this.depth * 1.85)
+      this.speed = 40 + Math.min(37, this.depth * 3.1)
       for (let row = 0; row < 6; row++)
         this.row(308 - row * 56, this.sector === 1 && key === 'harvest' && !this.index ? row : -1)
       this.wait = 1 / this.speed
@@ -327,6 +339,11 @@ export class Flight {
     if (this.choice === 'salvage') {
       install(this, i)
       this.reward = name + ' • Level ' + (i ? this.bay : this.foundry) + ' at Helix'
+      if (this.sector === 1 && this.hull < this.maxHull) {
+        const patch = Math.min(2, this.maxHull - this.hull)
+        this.hull += patch
+        this.reward = name + ' installed • +' + patch + ' hull'
+      }
     } else if (this.choice === 'junction') {
       if (this.zone === 4) {
         this.offline = i === 0
@@ -356,7 +373,7 @@ export class Flight {
     const old = this.mined
     this.mined += count
     if (this.has(2) && Math.floor(old / 55) < Math.floor(this.mined / 55)) this.repair(1)
-    this.event('loot', p, k)
+    this.event('loot', p, k, count)
   }
   repair(n) {
     this.hull = Math.min(this.maxHull, this.hull + n)
@@ -539,7 +556,7 @@ export class Flight {
     this.streak = 0
     this.docked = false
     this.wrecked = false
-    this.invuln = 2
+    this.invuln = Math.max(this.invuln, 2)
     this.tx = this.x
     this.ty = this.y
   }

@@ -43,7 +43,9 @@ export function renderer(canvas) {
   let parts = [],
     rings = [],
     flies = [],
-    shake = 0
+    shake = 0,
+    recoil = 0,
+    trail = []
   function resize(sector) {
     const scale = Math.min(devicePixelRatio, 2.5)
     const w = (canvas.width = bg.width = Math.round(canvas.clientWidth * scale))
@@ -220,11 +222,29 @@ export function renderer(canvas) {
     for (const side of [-1, 1]) {
       c.save()
       c.scale(side, 1)
-      poly([0, -15, 13, -12, 23, -19, 20, 5, 11, 16, 12, 4, 0, 11], '#351833', col, 1.6)
-      poly([12, -8, 21, -15, 16, 6], col)
+      const wing = [
+        [13, -12, 23, -19, 20, 5, 11, 16],
+        [7, -7, 19, -23, 12, 8, 4, 22],
+        [14, -14, 22, -8, 23, 11, 11, 16],
+        [7, -16, 16, -11, 13, 5, 6, 11],
+        [19, -16, 27, -6, 23, 11, 14, 13],
+        [13, -8, 25, 8, 10, 6, 5, 19],
+        [9, -14, 24, -1, 20, 12, 6, 12],
+        [7, -12, 23, -6, 18, 12, 12, 21],
+        [10, -2, 20, -14, 23, 9, 13, 23],
+        [20, -18, 22, -4, 19, 16, 5, 13],
+      ][f.kind]
+      poly([0, -15, ...wing, 12, 4, 0, 11], '#351833', col, 1.6)
+      poly([9, -5, wing[2] - 2, wing[3] + 3, wing[4] - 4, wing[5]], col)
+      line(4, -12, 8, -19, col, 2)
+      glow(c, 8, -16, 10, col + '85')
       poly([1, -13, 11, -10, 8, 3, 0, 13], '#88547c')
       if ([2, 4, 8].includes(f.kind)) poly([21, -4, 28, -13, 26, 10, 22, 14], '#923f36', col)
       c.restore()
+    }
+    if (f.ace) {
+      poly([-11, -37, -5, -32, 0, -40, 5, -32, 11, -37, 8, -28, -8, -28], '#ffca56', '#fff6ae')
+      targetMark(0, 0, 26, '#ffbc49')
     }
     if (f.kind === 3) line(0, 8, 0, 24, col, 4)
     if (f.kind === 4) circle(0, 0, 25, col, 2)
@@ -353,6 +373,12 @@ export function renderer(canvas) {
         circle(r.x, r.y, 23, '#657699')
         label(r.x, r.y, '?', 21, '#b0c8de')
       } else rock(r, t)
+    }
+    if (g.beam && g.started) {
+      const { x, y } = g.beam
+      targetMark(x, y, 26, mint)
+      glow(c, x, y + 21, 17, '#53fff3c9')
+      line(x - 7, y + 21, x + 7, y + 21, 'white', 1.5)
     }
     if (g.key === 'magma' || g.key === 'storm' || g.key === 'circuit' || g.key === 'slag') {
       c.setLineDash([5, 7])
@@ -663,11 +689,16 @@ export function renderer(canvas) {
   }
   function fx(type, p, k) {
     if (type === 'phase') {
+      trail = []
+      recoil = 0
       parts = []
       rings = []
       flies = []
       return
     }
+    if (type === 'fire') recoil = 0.08
+    if (type === 'pulse') recoil = 0.16
+    if (type === 'blast') shake = Math.max(shake, 0.08)
     if (type === 'arc') {
       rings.push({ x: p.x, y: p.y, to: k, t: 0, col: mint })
       return
@@ -695,6 +726,7 @@ export function renderer(canvas) {
         vx: Math.cos(a) * speed,
         vy: Math.sin(a) * speed,
         col,
+        shard: type === 'blast' || (type === 'loot' && i < 3),
         life: 0.16 + Math.random() * 0.26,
       })
     }
@@ -712,7 +744,13 @@ export function renderer(canvas) {
       p.x += p.vx * dt
       p.y += p.vy * dt
       c.globalAlpha = clamp(p.life * 5, 0, 1)
-      line(p.x, p.y, p.x - p.vx * 0.036, p.y - p.vy * 0.036, p.col, 2.2)
+      if (p.shard) {
+        c.save()
+        c.translate(p.x, p.y)
+        c.rotate(p.life * 12 + p.vx)
+        poly([-3, -5, 4, -2, 0, 5], p.col, '#fffbdb', 0.7)
+        c.restore()
+      } else line(p.x, p.y, p.x - p.vx * 0.036, p.y - p.vy * 0.036, p.col, 2.2)
     }
     parts = parts.filter((p) => p.life > 0)
     c.globalAlpha = 1
@@ -778,19 +816,56 @@ export function renderer(canvas) {
       c.setLineDash([])
       battle(g, t)
     }
-    if (!g.choice) effects(dt)
+    if (!reduced.matches && g.started) {
+      recoil = Math.max(0, recoil - dt)
+      if (dt) {
+        if (g.choice) trail = []
+        trail.unshift({ x, y })
+        if (trail.length > 12) trail.pop()
+      }
+      for (let i = trail.length - 1; i > 0; i--) {
+        const a = trail[i],
+          b = trail[i - 1],
+          len = g.boostTime ? 9 : fast ? 6 : 3
+        for (const offset of [-10, 10]) {
+          const sx = a.x + offset,
+            sy = a.y + 19 + i * len
+          line(sx, sy, b.x + offset, b.y + 19 + (i - 1) * len, '#42dcff36', 7 - i * 0.5)
+          line(sx, sy, b.x + offset, b.y + 19 + (i - 1) * len, '#6bf4ff68', 3 - i * 0.25)
+        }
+      }
+    }
+    effects(dt)
+    if (Math.abs(g.tx - g.x) > 18 && !g.choice) {
+      const ty = g.ty - 40
+      poly([g.tx - 7, ty + 5, g.tx, ty, g.tx + 7, ty + 5], null, mint, 2)
+    }
     for (let i = 0; i < g.drones; i++) {
       const p = g.drone(i)
       drone(c, p.x, p.y)
     }
-    c.translate(x, y)
+    c.translate(x, y + (reduced.matches ? 0 : recoil * 34))
     c.rotate(clamp((g.tx - x) * 0.003, -0.2, 0.2))
     if ((g.invuln > 0 && g.started) || (fast && g.pulseTime > 0)) {
       disc(0, 1, 31, '#56eaff23')
       circle(0, 1, 31, mint, 1.35)
+      c.save()
+      c.rotate(reduced.matches ? 0 : t * 1.7)
+      c.setLineDash([12, 15])
+      circle(0, 0, 34, '#adfffcaa', 2)
+      c.restore()
     }
     vessel(c, g, reduced.matches ? 0 : t)
     c.restore()
   }
-  return { draw, resize, fx }
+  function preview(canvas, g) {
+    try {
+      c = canvas.getContext('2d')
+      c.setTransform(2, 0, 0, 2, 0, 0)
+      flagship(g, 0)
+    } finally {
+      c = screen
+    }
+  }
+  return { draw, resize, fx, preview }
 }

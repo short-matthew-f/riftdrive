@@ -110,7 +110,7 @@ export function vessel(c, g, t) {
     }
   }
   for (const [i, id] of g.equipment.entries()) {
-    const x = i === 0 ? -17 : 17
+    const x = i === 2 ? 0 : i === 0 ? -17 : 17
     const color = ['#ffcf53', '#75f4ff', '#ff6753', '#99aaff', '#80ff96', '#cd8eff', '#fff586', '#b5ffd6'][
       id
     ]

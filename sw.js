@@ -1,9 +1,10 @@
-const cacheName = 'riftdrive-448f8dd15c7c'
+const cacheName = 'riftdrive-7a56d41ea307'
 const files = [
   './',
   'index.html',
   'app.js',
   'game.js',
+  'progress.js',
   'campaign.js',
   'base.js',
   'combat.js',

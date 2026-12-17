@@ -1,5 +1,6 @@
 import { Flight, STEP, pad, modes } from './game.js'
-import { ships } from './base.js'
+import { chart, milestones } from './progress.js'
+import { ships, parts } from './base.js'
 import { stationUI } from './dock.js'
 import { escapeHelp } from './escape.js'
 import { renderer } from './render.js'
@@ -20,6 +21,31 @@ let muted = saved?.muted ?? false,
   lastTone = 0
 const g = new Flight(event, Math.random, saved?.game)
 const keys = new Set()
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+let hold = 0,
+  lastValue = -1,
+  pendingLoot = 0,
+  lootClock = 0,
+  pulseWasReady = true,
+  firstDock = false
+let pointer = null,
+  anchor
+const epoch = saved?.epoch || 0
+let switching = false
+function pop(el) {
+  if (reduced.matches) return
+  el.animate?.(
+    [{ transform: 'scale(.93)' }, { transform: 'scale(1.07)', offset: 0.42 }, { transform: 'scale(1)' }],
+    { duration: 310 },
+  )
+}
+function signal(notes) {
+  notes.forEach((f, i) => tone(f, f * 1.03, 0.33, 0.056, 'triangle', 0.078 * i))
+}
+function feedback(ms = 9) {
+  if (!muted && !reduced.matches) navigator.vibrate?.(ms)
+}
+
 const ability = [
   'Fracture a wide strip of ore directly ahead.',
   'Clear enemy shots and strike all ships in view.',
@@ -31,10 +57,109 @@ const set = (id, str) => {
   if ($(id).textContent !== String(str)) $(id).textContent = str
 }
 function save() {
+  if (switching) return
   try {
-    localStorage.setItem(key, JSON.stringify({ muted, game: g }))
+    if ((JSON.parse(localStorage.getItem(key))?.epoch || 0) !== epoch) return
+    localStorage.setItem(key, JSON.stringify({ muted, game: g, backup: saved?.backup, epoch }))
   } catch {}
 }
+window.addEventListener('storage', (e) => {
+  if (e.key !== key || !e.newValue) return
+  let changed
+  try {
+    changed = JSON.parse(e.newValue)?.epoch
+  } catch {
+    return
+  }
+  if (changed !== undefined && changed !== epoch) {
+    switching = true
+    location.reload()
+  }
+})
+function replaceFlight(restore) {
+  try {
+    if ((JSON.parse(localStorage.getItem(key))?.epoch || 0) !== epoch) throw Error()
+    const game = restore ? saved.backup : new Flight()
+    localStorage.setItem(key, JSON.stringify({ muted, game, backup: g, epoch: epoch + 1 }))
+  } catch {
+    modal(
+      'Save unavailable',
+      'Flight unchanged',
+      '<p>Check available browser storage and reload before trying again.</p>',
+      [['Back', settings]],
+    )
+    return
+  }
+  switching = true
+  location.reload()
+}
+function confirmFlight(restore) {
+  const target = restore ? 'sector ' + pad(saved.backup.sector) : 'sector 01'
+  modal(
+    'Save management',
+    restore ? 'Restore previous flight?' : 'Reset this game?',
+    '<p>' +
+      (restore
+        ? 'Swap this game with your previous save.'
+        : 'Start again with one ship, 1 damage and no upgrades.') +
+      '</p><p>Your current sector ' +
+      pad(g.sector) +
+      ' flight will become the backup on this device. This replaces any earlier backup.</p>',
+    [
+      ['Cancel', settings],
+      [restore ? 'Restore ' + target : 'Reset and start over', () => replaceFlight(restore)],
+    ],
+  )
+  $('options').lastElementChild.className = 'danger'
+}
+function settings() {
+  const actions = [
+    [
+      'Back',
+      () => {
+        if (!g.docked) pause()
+      },
+    ],
+    ['Reset game', () => confirmFlight(false)],
+  ]
+  if (saved?.backup)
+    actions.splice(1, 0, [
+      'Restore sector ' + pad(saved.backup.sector) + ' backup',
+      () => confirmFlight(true),
+    ])
+  modal(
+    'Saved on this device',
+    'Manage save',
+    '<p>' +
+      ships[g.model][0] +
+      ' • Sector ' +
+      pad(g.sector) +
+      ' • ' +
+      g.name +
+      '</p><p>' +
+      g.credits +
+      ' credits • ' +
+      g.fleet.length +
+      ' ships • ' +
+      g.owned.length +
+      ' relics</p>',
+    actions,
+  )
+}
+function atlas() {
+  modal('Current sector ' + pad(g.sector) + ' / ' + g.name, 'Sector chart', chart(g, g.zone), [
+    [g.docked ? 'Back to Helix' : g.started ? 'Resume' : 'Back to ship', resume],
+    ['Manage save', settings],
+  ])
+  $('info').onclick = (e) => {
+    const zone = e.target.closest('[data-zone]')?.dataset.zone
+    if (zone !== undefined) {
+      tone(490, 770)
+      $('info').innerHTML = chart(g, +zone)
+    }
+  }
+}
+$('map').onclick = atlas
 function sound() {
   if (muted || !window.AudioContext) return
   audio ??= new AudioContext()
@@ -71,12 +196,14 @@ $('sound').onclick = () => {
   tone(640, 860)
   save()
 }
-function event(type, p, k) {
+function event(type, p, k, count = 1) {
   // The constructor also prepares sector one, before the interface is mounted.
   if (type === 'phase' && !playing) return
   art.fx(type, p, k)
   switch (type) {
     case 'loot':
+      pendingLoot += count
+      if (!lootClock) lootClock = 0.16
       if (performance.now() - lastTone > 48) {
         tone(550 + k * 135, 940 + k * 205, 0.145, 0.052)
         lastTone = performance.now()
@@ -98,9 +225,14 @@ function event(type, p, k) {
       chime()
       break
     case 'hurt':
+      feedback(32)
+      if (!reduced.matches)
+        $('arena').animate([{ boxShadow: '0 0 30px #fc355b' }, { boxShadow: 'none' }], { duration: 390 })
       tone(130, 36, 0.32, 0.068, 'sawtooth')
       break
     case 'pulse':
+      feedback(12)
+      pop($('pulse'))
       tone(85, 750, 0.55, 0.095, 'triangle')
       break
     case 'message':
@@ -112,15 +244,39 @@ function event(type, p, k) {
       tone(290, 1190, 0.23, 0.045, 'triangle')
       break
     case 'fork':
+      releaseSteer()
+      keys.clear()
+      if (g.choice === 'salvage') {
+        signal([330, 495, 660, 830, 990])
+        const id = g.zone % 8
+        hold = 2.45
+        banner(
+          g.duplicate ? '2 machine parts' : parts[id][0],
+          g.flagship + ' defeated',
+          g.duplicate
+            ? 'Duplicate relic salvaged'
+            : (g.has(id) ? 'Fitted • ' : 'Recovered • ') + parts[id][1],
+        )
+      } else if (g.choice === 'exit') hold = 0.8
       $('toast').hidden = true
-      $('banner').hidden = true
-      chime()
+      if (g.choice !== 'salvage') {
+        $('banner').hidden = true
+        chime()
+      }
       save()
       break
     case 'phase':
       chime()
       $('toast').hidden = true
-      banner(g.mode === 3 ? g.flagship : g.current[2], g.reward || g.current[3])
+      releaseSteer()
+      keys.clear()
+      if (g.mode === 3) {
+        g.reward = ''
+        bossBrief()
+        return
+      }
+      hold = g.sector === 1 ? 2.25 : 1.65
+      banner(g.current[2], g.reward, g.current[3])
       g.reward = ''
       save()
       break
@@ -135,10 +291,25 @@ function event(type, p, k) {
       break
   }
 }
-function banner(title, description) {
-  $('banner').innerHTML = '<strong>' + title + '</strong><span>' + description + '</span>'
-  $('banner').hidden = false
-  notice = 2.1
+function banner(title, reward, description) {
+  const b = $('banner')
+  b.innerHTML =
+    '<small>' +
+    (reward || 'Leg ' + pad(g.index + 1) + ' / ' + modes[g.mode]) +
+    '</small><strong>' +
+    title +
+    '</strong><span>' +
+    description +
+    '</span>'
+  b.hidden = false
+  if (!reduced.matches)
+    b.animate(
+      [
+        { opacity: 0, transform: 'translateY(9px)' },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 260 },
+    )
 }
 function resize() {
   const el = $('sky')
@@ -154,6 +325,16 @@ let oldHull = '',
   phaseText = '',
   oldRoute = ''
 function goal() {
+  if (training()) {
+    if (g.credits + g.value >= 14) return 'Beam upgrade ready • Tap Dock to double damage'
+    if (!g.mined) return 'Line up with a crystal • Earn 14 credits for a stronger beam'
+    return (
+      (g.pulses ? 'Follow the bright seams' : 'Tap Pulse to cut a wide path') +
+      ' • ' +
+      (g.credits + g.value) +
+      ' / 14 credits'
+    )
+  }
   if (g.choice === 'exit')
     return g.hunted
       ? 'Lure the sight onto gold • Dodge when it locks'
@@ -164,6 +345,8 @@ function goal() {
         ? 'Winch fitted • Extra freight'
         : 'Scanner fitted • Service tunnel revealed'
       : 'Steer under a target to commit'
+  if (g.mode === 1 && g.foes.some((f) => f.ace && f.y > 0))
+    return 'Gold crown • Dodge the spread and take down the ace'
   if (g.mode === 3)
     return g.bossStage
       ? 'Core exposed • Hold your mining beam on target'
@@ -175,23 +358,53 @@ function goal() {
   }
   if (g.key === 'rescue') return 'Save 3 pilots • ' + g.saved + ' recovered • Fly into green pods'
   if (g.protect) return 'Ally hull ' + g.ally.hp + ' / 7 • Shoot incoming fire'
-  if (g.mode === 1) return g.current[3] + ' • ' + g.kills + ' / 16'
-  if (g.key === 'harvest' && g.clock < 10) return 'Cut red cores for a chain reaction • Pulse clears a path'
+  if (g.mode === 1)
+    return g.kills >= 16
+      ? 'Objective met • ' + g.kills + ' kills • Survive to collect'
+      : g.current[3] + ' • ' + g.kills + ' / 16'
+  if (g.sector === 1 && g.key === 'harvest' && !g.levels.gun && g.value + g.credits < 22)
+    return 'Cut red cores • ' + (g.value + g.credits) + ' / 22 credits for cannons'
+  if (g.sector === 1 && g.key === 'harvest' && !g.levels.gun && g.value + g.credits >= 22)
+    return 'Combat ahead • Dock for +1 cannon damage at 22 credits'
   if (g.key === 'vault') return 'Keys ' + (g.keys % 3) + ' / 3 • Mine the gold switches'
   return g.current[3]
 }
+function training() {
+  return g.sector === 1 && g.key === 'harvest' && !g.choice && !g.levels.laser && !g.intro
+}
 function hud() {
+  const affordable =
+    (training() && g.credits + g.value >= 14) ||
+    (g.sector === 1 && g.key === 'harvest' && g.levels.laser && !g.levels.gun && g.credits + g.value >= 22)
+  $('dock').classList.toggle('available', affordable)
+  if (affordable && !firstDock) {
+    firstDock = true
+    signal([523, 659, 784])
+    pop($('dock'))
+  }
+  if (g.value !== lastValue) {
+    lastValue = g.value
+    set('value', concise(lastValue))
+  }
+  const ready = g.cool <= 0 && !g.choice
+  if (ready && !pulseWasReady && !hold) {
+    pop($('pulse'))
+    tone(680, 960, 0.12, 0.035)
+  }
+  pulseWasReady = ready
+  $('pulse').style.setProperty('--charge', Math.round(100 * (1 - g.cool / g.reload)) + '%')
+
   set(
     'sector',
     'Sector ' +
       pad(g.sector) +
       '   /   ' +
-      (g.intro ? 'Arrival' : pad(g.index + 1) + ' of ' + pad(g.route.length)),
+      (g.intro ? 'Arrival' : pad(g.index + 1) + ' of ' + pad(Math.max(8, g.route.length))),
   )
   set('location', g.name)
   set('goal', goal())
   set('cargo', g.count)
-  set('value', concise(g.value))
+
   const headline = g.choice
     ? { salvage: 'Mine the boss', convoy: 'Convoy raid', junction: 'Route split', exit: 'Breakout' }[
         g.choice
@@ -216,7 +429,7 @@ function hud() {
   }
   if (oldRoute !== g.route.join()) {
     oldRoute = g.route.join()
-    $('progress').innerHTML = '<i></i>'.repeat(g.route.length)
+    $('progress').innerHTML = '<i></i>'.repeat(Math.max(8, g.route.length))
   }
   for (const [i, bar] of Array.from($('progress').children).entries())
     bar.style.setProperty('--p', i < g.index ? 1 : i === g.index ? g.progress : 0)
@@ -247,6 +460,8 @@ function hud() {
 function modal(top, title, html, buttons) {
   playing = false
   keys.clear()
+  releaseSteer()
+  $('info').onclick = null
   set('eyebrow', top)
   set('title', title)
   $('info').innerHTML = html
@@ -314,6 +529,7 @@ function pause() {
       [g.started ? 'Resume' : 'Back to ship', resume],
       ['Dock at Helix', () => g.dock()],
       ['Flight guide', () => guide(0)],
+      ['Manage save', settings],
     ],
   )
 }
@@ -339,12 +555,12 @@ const manual = [
   [
     'Helix Dock',
     'Queue recipes before refining ore. Armor blocks a hit, repair bots patch two hull below half and shields give five seconds of cover. Plasma lenses boost both weapons for 90 seconds.',
-    'Jobs run during flight. Drones are permanent. Salvage up to five levels of each machine at bosses. Fit two relics in Equipment.',
+    'Jobs run during flight. Drones are permanent. Salvage up to five levels of each machine at bosses. Fit relics in Equipment. Sector 10 adds a third slot.',
     'Docking repairs your ship. Launch refines all remaining ore. A wreck resets your streak but keeps your position.',
   ],
   [
     'Controls',
-    'Tap or drag horizontally to steer. Drag vertically to adjust altitude during mining and combat. Hold under a highlighted target to select your route.',
+    'Tap a lane to fly there. Drag anywhere to steer from your ship’s position. Drag vertically to adjust altitude during mining and combat. Hold under a highlighted target to select your route.',
     'Keyboard • Arrows or WASD steer, Space pulses, Shift boosts and Esc pauses.',
     'Clear a sector for a relic and a 25% cargo bonus. Stay out to stack up to 100%.',
   ],
@@ -366,15 +582,57 @@ function guide(page = 0) {
     ],
   )
 }
+function bossBrief() {
+  const id = g.zone % 8
+  const reward = g.owned.includes(id) ? '2 machine parts' : parts[id][0]
+  hold = 0
+  $('banner').hidden = true
+  tone(200, 61, 0.7, 0.1, 'triangle')
+  modal(
+    'Flagship • Sector ' + pad(g.sector),
+    g.flagship,
+    '<canvas class="bossArt" width="800" height="400"></canvas><p>Destroy both wing reactors. When the core opens, hold your mining beam on it.</p><p><b>' +
+      g.hull +
+      ' / ' +
+      g.maxHull +
+      ' hull</b> • ' +
+      g.gunDamage +
+      ' shot • ' +
+      g.beamDamage +
+      ' beam</p><p class="prize">Salvage • ' +
+      reward +
+      ' and a machine</p>',
+    [
+      ['Engage flagship', resume],
+      ['Dock to refit', () => g.dock()],
+    ],
+  )
+  art.preview(document.querySelector('.bossArt'), g)
+}
 function complete() {
+  signal([392, 494, 587, 784, 988, 1175])
+  feedback(20)
   modal(
     'Sector ' + pad(g.sector) + ' / ' + g.name,
     'Rift escaped',
-    '<p>Relic secured • <b>' +
+    (g.startMined != null
+      ? '<div class="results"><span><b>' +
+        (g.mined - g.startMined) +
+        '</b>Ore</span><span><b>' +
+        (g.killsTotal - g.startKills) +
+        '</b>Kills</span><span><b>' +
+        g.bestChain +
+        '</b>Best chain</span></div>'
+      : '') +
+      '<p>Relic secured • <b>' +
       g.value +
       ' credits</b> with your sector bonus.</p><p>' +
       [...(g.history || []), ...(g.rescued ? [g.rescued + ' pilots rescued'] : [])].join(' • ') +
-      '</p><p>Process cargo at Helix or continue with your streak. A wreck drops your bonus and some raw ore.</p>',
+      '</p><p class="prize">' +
+      (g.sector < 10
+        ? 'Sector ' + pad(g.sector + 1) + ' opens • ' + milestones[g.sector]
+        : 'Next orbit • ' + pad(g.sector + 1)) +
+      '</p><p>Dock to spend cargo or continue to keep your streak.</p>',
     [
       ['Dock at Helix', () => g.dock()],
       [
@@ -392,11 +650,20 @@ function complete() {
   )
 }
 const pauseIcon = $('pause').innerHTML
-const dock = stationUI(g, save, () => {
+const dock = stationUI(g, save, (purchase) => {
   sound()
-  tone(470, 870, 0.105)
+  feedback()
+  if (purchase) {
+    signal([494, 622, 740, 988])
+    pop($('credits'))
+  } else tone(470, 870, 0.105)
 })
 function dockScreen() {
+  releaseSteer()
+  hold = 0
+  lootClock = pendingLoot = 0
+  $('yield').hidden = true
+  if (!g.wrecked) signal([660, 494, 554])
   playing = false
   keys.clear()
   $('pause').ariaLabel = 'Flight guide'
@@ -409,6 +676,9 @@ function dockScreen() {
   )
 }
 $('launch').onclick = () => {
+  sound()
+  signal([330, 494, 660])
+  feedback()
   g.launch()
   $('pause').ariaLabel = 'Pause'
   $('pause').innerHTML = pauseIcon
@@ -434,10 +704,18 @@ function start() {
 }
 function pulse() {
   start()
-  if (playing && g.pulse()) save()
+  if (playing && g.pulse()) {
+    hold = 0
+    $('banner').hidden = true
+    save()
+  }
 }
 function boost() {
-  if (playing && g.boostRun()) save()
+  if (playing && g.boostRun()) {
+    hold = 0
+    $('banner').hidden = true
+    save()
+  }
 }
 $('boost').onclick = boost
 $('boost').onpointerdown = (e) => {
@@ -454,26 +732,51 @@ dialog.oncancel = (e) => {
   dialog.close()
   if (!g.docked) resume()
 }
-let pointer = null,
-  anchor
-function steer(e, begin = false) {
-  const r = view.getBoundingClientRect()
-  const x = ((e.clientX - r.left) / r.width) * 400,
-    y = ((e.clientY - r.top) / r.height) * 540
-  if (begin) anchor = { y, ship: g.y }
-  g.move(x, anchor.ship + y - anchor.y)
-}
+
 view.onpointerdown = (e) => {
   if (!e.isPrimary || e.button !== 0 || dialog.open) return
   start()
+  if (!playing) return
   pointer = e.pointerId
   view.setPointerCapture(pointer)
-  steer(e, true)
+  const r = view.getBoundingClientRect()
+  anchor = {
+    x: e.clientX,
+    y: e.clientY,
+    sx: g.x,
+    sy: g.y,
+    w: 400 / r.width,
+    h: 540 / r.height,
+    left: r.left,
+    drag: false,
+  }
+  if (g.choice && g.choice !== 'exit') tapLane(e)
+}
+function tapLane(e) {
+  const x = (e.clientX - anchor.left) * anchor.w
+  g.move(g.choice && g.choice !== 'exit' ? (x < 200 ? 100 : 300) : x, g.y)
 }
 view.onpointermove = (e) => {
-  if (playing && e.pointerId === pointer) steer(e)
+  if (!playing || e.pointerId !== pointer) return
+  const dx = e.clientX - anchor.x,
+    dy = e.clientY - anchor.y
+  if (!anchor.drag && Math.hypot(dx, dy) < 5) return
+  anchor.drag = true
+  if (g.choice && g.choice !== 'exit') tapLane(e)
+  else g.move(anchor.sx + dx * anchor.w * 1.2, anchor.sy + dy * anchor.h)
 }
-view.onlostpointercapture = () => (pointer = null)
+function releaseSteer() {
+  pointer = null
+  anchor = null
+}
+view.onpointerup = (e) => {
+  if (pointer !== e.pointerId) return
+  if (playing && !anchor.drag) tapLane(e)
+  releaseSteer()
+}
+view.onlostpointercapture = (e) => {
+  if (e.pointerId === pointer) releaseSteer()
+}
 const changes = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
@@ -521,8 +824,11 @@ function frame(now) {
   const dt = Math.min(0.08, Math.max(0, (now - prev) / 1000))
   prev = now
   if (playing) {
-    acc += dt
-    while (acc >= STEP && playing) {
+    if (hold > 0) {
+      hold = Math.max(0, hold - dt)
+      if (!hold) $('banner').hidden = true
+    } else acc += dt
+    while (acc >= STEP && playing && !hold) {
       for (const key of keys) {
         const [x, y] = changes[key]
         g.move(g.tx + x * STEP * 330, g.ty + y * STEP * 330)
@@ -530,9 +836,31 @@ function frame(now) {
       g.tick(STEP)
       acc -= STEP
     }
+    if (hold) acc = 0
+    if (lootClock) {
+      lootClock = Math.max(0, lootClock - dt)
+      if (!lootClock) {
+        pop($('cargo'))
+        if (pendingLoot >= 3) {
+          const tag = $('yield')
+          tag.textContent = '+' + pendingLoot + ' ore'
+          tag.hidden = false
+          tag.getAnimations().forEach((a) => a.cancel())
+          tag.animate(
+            [
+              { opacity: 1 },
+              { opacity: 1, offset: 0.6 },
+              { opacity: 0, transform: reduced.matches ? 'none' : 'translateY(-14px)' },
+            ],
+            { duration: 950, fill: 'forwards' },
+          )
+          tone(820, 1340, 0.21, 0.04)
+        }
+        pendingLoot = 0
+      }
+    }
     notice -= dt
     if (notice <= 0) {
-      $('banner').hidden = true
       $('toast').hidden = true
     }
     if (now - lastSave > 2000) {

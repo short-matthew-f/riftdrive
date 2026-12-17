@@ -22,7 +22,7 @@ export const recipes = [
   ['Armor plate', [14, 0, 0, 0], 28, 'Absorbs a hit', 'foundry'],
   ['Repair bot', [8, 3, 0, 0], 18, 'Auto-repair +2 hull below half'],
   ['Shield cell', [0, 4, 2, 0], 28, '5 seconds of cover on impact'],
-  ['Mining drone', [0, 10, 3, 0], 42, 'Permanent wing • up to 3', 'bay'],
+  ['Mining drone', [0, 10, 3, 0], 42, 'Permanent mining and combat wing', 'bay'],
   ['Plasma lens', [8, 0, 0, 2], 34, '+1 to both weapons for 90s'],
 ]
 export const lines = [
@@ -79,9 +79,9 @@ export function canMake(g, id) {
     need = recipes[id][4]
   return (
     (!need || g[need]) &&
-    g.jobs.length < 2 + g.factories[1] &&
+    g.jobs.length < g.queueLimit &&
     cost.every((n, k) => g.cargo[k] >= n) &&
-    (id !== 3 || g.stock[3] + g.jobs.filter((j) => j.id === 3).length < 3)
+    (id !== 3 || g.stock[3] + g.jobs.filter((j) => j.id === 3).length < g.droneLimit)
   )
 }
 export function queue(g, id) {
@@ -124,20 +124,20 @@ export function award(g, index) {
     return
   }
   g.owned.push(index)
-  if (g.equipment.length < 2) g.equipment.push(index)
+  if (g.equipment.length < g.slots) g.equipment.push(index)
   g.event('message', parts[index][0] + ' recovered')
 }
 export function install(g, right) {
   const fac = right ? 'bay' : 'foundry'
   if (g[fac] >= 5) g.fragments += 3
   else g[fac]++
-  if (right && g.stock[3] < 3 && !g.jobs.some((j) => j.id === 3)) g.stock[3]++
+  if (right && g.stock[3] < g.droneLimit && !g.jobs.some((j) => j.id === 3)) g.stock[3]++
   else g.stock[0] += 2
 }
 export function equip(g, n) {
   if (!g.docked || !g.owned.includes(n)) return false
   if (g.has(n)) g.equipment = g.equipment.filter((i) => i !== n)
-  else if (g.equipment.length < 2) g.equipment.push(n)
+  else if (g.equipment.length < g.slots) g.equipment.push(n)
   else return false
   return true
 }

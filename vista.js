@@ -87,18 +87,8 @@ export function sky(c, w, h, inside = false, sector = 1) {
     c.restore()
   }
   if (inside) {
-    if (index % 2 === 0) planet(469, 447 - index * 24, 186 + index * 8, -0.74)
-    else {
-      planet(-50, 265 + index * 14, 180 + index * 4, 0.73)
-      for (let i = 0; i < 3; i++) {
-        c.beginPath()
-        c.ellipse(-50, 265 + index * 14, 350 + i * 9, 42 + i * 2, -0.43, 0, Math.PI)
-        c.strokeStyle = tint + '85'
-        c.lineWidth = i === 0 ? 4 : 1
-        c.stroke()
-      }
-    }
-    c.fillStyle = '#040b2190'
+    horizon(c, index, tint, rand)
+    c.fillStyle = '#040b2145'
     c.fillRect(0, 0, w, h)
   } else {
     planet(-0.06 * w, 1.2 * h, 0.74 * h, 0.47)
@@ -121,4 +111,94 @@ export function sky(c, w, h, inside = false, sector = 1) {
       c.restore()
     }
   }
+}
+// A distant ring system, lit from the rim. Drawn once at device resolution.
+function horizon(c, index, tint, rand) {
+  c.save()
+  const left = index % 2 === 1
+  if (left) {
+    c.translate(400, 0)
+    c.scale(-1, 1)
+  }
+  const cy = 412 - 23 * (index % 5)
+  c.translate(406, cy)
+  c.rotate(index === 4 ? 0.31 : -0.33)
+  const r = 144 + (index % 3) * 14
+  const light = index === 0 ? '#ffb75a' : tint
+  function ring(front) {
+    for (let i = 0; i < 21; i++) {
+      c.beginPath()
+      c.ellipse(0, 0, r * 1.3 + 3 * i, 28 + i * 0.64, 0, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2)
+      c.strokeStyle = i === 6 ? light + '91' : i % 3 === 0 ? tint + '36' : '#ccd8ff1e'
+      c.lineWidth = i === 6 ? 2.2 : i % 3 === 0 ? 4 : 1
+      c.stroke()
+    }
+  }
+  glow(c, -r * 0.7, -r * 0.5, 200, tint + '47')
+  ring(false)
+  c.save()
+  c.beginPath()
+  c.arc(0, 0, r, 0, 2 * Math.PI)
+  c.clip()
+  const planet = c.createRadialGradient(18, 25, 0, 1, 2, r + 3)
+  for (const [x, col] of [
+    [0, '#05091b'],
+    [0.67, '#07112a'],
+    [0.92, '#142a54'],
+    [0.98, tint],
+    [1, '#efffff'],
+  ])
+    planet.addColorStop(x, col)
+  c.fillStyle = planet
+  c.fillRect(-r, -r, 2 * r, 2 * r)
+  for (let i = 0; i < 135; i++) {
+    const y = rand() * 2 * r - r
+    c.beginPath()
+    c.ellipse(0, y, r * 1.02, Math.sqrt(r * r - y * y) * 0.24, 0, 0, Math.PI)
+    c.lineWidth = rand() ** 3 * 6 + 0.4
+    c.strokeStyle = i % 5 === 0 ? light + '14' : tint + '11'
+    c.stroke()
+  }
+  const shadow = c.createLinearGradient(-r, -r, r * 0.08, r * 0.08)
+  shadow.addColorStop(0, '#03082000')
+  shadow.addColorStop(1, '#05081df7')
+  c.fillStyle = shadow
+  c.fillRect(-r, -r, 2 * r, 2 * r)
+  c.restore()
+  ring(true)
+  const x = -0.69 * r,
+    y = -0.72 * r
+  glow(c, x, y, 78, light + '9a')
+  glow(c, x, y, 24, '#ffeadfd3')
+  c.fillStyle = '#fff6d8'
+  c.beginPath()
+  c.moveTo(x - 57, y)
+  c.lineTo(x, y - 1.5)
+  c.lineTo(x + 57, y)
+  c.lineTo(x, y + 1.5)
+  c.fill()
+  for (let i = 0; i < 65; i++) {
+    const a = rand() * Math.PI * 2
+    const d = rand() * 55 + r * 1.27
+    const s = rand() ** 5 * 5 + 1
+    const x = Math.cos(a) * d,
+      y = Math.sin(a) * d * 0.158 + (rand() - 0.5) * 18
+    if (y < 0 && x * x + y * y < r * r) continue
+    c.fillStyle = '#101831'
+    c.beginPath()
+    c.moveTo(x - s, y)
+    c.lineTo(x, y - s)
+    c.lineTo(x + s, y)
+    c.lineTo(x + s * 0.52, y + s)
+    c.lineTo(x - s, y)
+    c.fill()
+    c.strokeStyle = light + '61'
+    c.lineWidth = 0.8
+    c.beginPath()
+    c.moveTo(x - s, y)
+    c.lineTo(x, y - s)
+    c.lineTo(x + s, y)
+    c.stroke()
+  }
+  c.restore()
 }

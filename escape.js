@@ -15,7 +15,7 @@ export function beginEscape(g) {
   g.gap = 200
   g.wait = 0.7
   g.passed = 0
-  g.speed = 166 + Math.min(70, g.depth * 4)
+  g.speed = 148 + Math.min(88, g.depth * 9)
   g.threat = 3.4
   g.lock = null
   g.flash = 0
@@ -51,6 +51,7 @@ function gain(g, n) {
   g.pressure = Math.max(0, g.pressure - 0.115)
   g.boost = Math.min(1, g.boost + n)
   g.near++
+  g.bestChain = Math.max(g.bestChain || 0, g.near)
   if (g.near % 5 === 0) {
     const credits = Math.min(300, 80 + g.near * 8)
     g.bonus += credits

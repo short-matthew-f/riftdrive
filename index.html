@@ -42,6 +42,11 @@
             </g>
           </svg>
         </h1>
+        <button class="icon" id="map" aria-label="Sector chart">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M2 6l6-3 8 3 6-3v15l-6 3-8-3-6 3zM8 3v15m8-12v15" />
+          </svg>
+        </button>
         <button id="sound" class="icon"></button
         ><button id="pause" class="icon" aria-label="Pause">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 4H10V20H5ZM14 4H19V20H14Z" /></svg>
@@ -62,7 +67,10 @@
             id="view"
             aria-label="Drag to pilot. Your ship mines and fires automatically. Use arrow keys to move or Space for pulse."
           ></canvas>
-          <div id="prompt"><strong>Drag to pilot</strong><span>Line up with ore to mine</span></div>
+          <div id="prompt">
+            <strong>Tap or drag to pilot</strong><span>Your beam fires automatically</span>
+          </div>
+          <div id="yield" hidden></div>
           <div id="toast" hidden></div>
           <div id="banner" role="status" hidden></div>
         </div>
@@ -111,6 +119,7 @@
           </div>
         </div>
         <canvas width="800" height="270" id="baseArt" aria-label="Helix station"></canvas>
+        <button hidden id="suggest"></button>
         <div id="report" role="status"></div>
         <div id="ore"></div>
         <div id="console"></div>

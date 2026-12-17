@@ -22,6 +22,14 @@ function upgrade() {
   g.launch()
 }
 while (g.sector <= 20 && g.time < 10000) {
+  if (
+    g.sector === 1 &&
+    !g.docked &&
+    !g.cleared &&
+    ((!g.levels.laser && g.value >= 14) || (g.levels.laser && !g.levels.gun && g.value + g.credits >= 22))
+  )
+    g.dock()
+  if (g.mode === 3 && !g.clock && !g.docked && g.hull < g.maxHull) g.dock()
   if (g.docked) upgrade()
   if (g.cleared) {
     console.log(
